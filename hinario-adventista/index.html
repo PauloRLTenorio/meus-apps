@@ -299,7 +299,7 @@ function digital(n){
   return `<div class="toca"><div style="display:flex;gap:10px"><button class="bt" style="margin:0" data-a="pInicio">⏮ Do início</button><button class="bt" style="margin:0;background:var(--a);color:#06201d;font-weight:600" data-a="pToca">${P.toca?'⏸ Pausar':'▶ Tocar notas'}</button></div>
   <div class="abas">${VOZES.map((v,i)=>`<button class="${P.voz===i?'on':''}" data-a="pVoz" data-n="${i}">${v}</button>`).join('')}</div>
   <div class="vel"><label for="vel">Velocidade</label><input type="range" id="vel" min="30" max="170" step="5" value="${P.vel}"><span id="velt">${P.vel}%</span><button class="bt${P.vel===100?' on':''}" id="velN" data-a="pNormal">Normal</button></div></div>
-  ${P.d?.sugeridas?'<p style="color:#b8c4c2;font-size:13px;margin:0;padding:4px 2px 8px">'+(SITE?'Cifras sugeridas: confira no piano.':'Cifras sugeridas: este hino não tinha as suas. Confira no piano.')+'</p>':''}<div id="dig">${P.d?(innerWidth>innerHeight?P.d.deitado:P.d.pe):'<p style="color:#333;padding:8px">Abrindo…</p>'}</div>`;
+  <div id="dig">${P.d?(innerWidth>innerHeight?P.d.deitado:P.d.pe):'<p style="color:#333;padding:8px">Abrindo…</p>'}</div>`;
 }
 // Põe as estrofes em fila: a mesma partitura toca uma vez para cada uma, com as notas e as sílabas daquela passagem.
 function esticar(d){

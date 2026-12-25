@@ -1,5 +1,5 @@
 // Guarda o site no aparelho para abrir também sem internet.
-const APP='hinario-app-ac3ffd2b8a', DIG='hinario-partituras';
+const APP='hinario-app-3c700a51b8', DIG='hinario-partituras';
 self.addEventListener('install',e=>e.waitUntil(caches.open(APP).then(c=>c.addAll(['./','hinos.bin','letras.bin','partituras.bin','manifest.json','icone.png'].map(u=>new Request(u,{cache:'reload'})))).then(()=>skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(l=>Promise.all(l.filter(k=>k.startsWith('hinario-app-')&&k!==APP).map(k=>caches.delete(k)))).then(()=>clients.claim())));
 self.addEventListener('fetch',e=>{
