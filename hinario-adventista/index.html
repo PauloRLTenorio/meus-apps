@@ -391,6 +391,8 @@ function partir(pos){
 }
 function passo(){
   const r=ritmo(), t=P.ctx.currentTime, pos=agoraP();
+  // O relógio do som parou: volta o botão para "Tocar notas", no mesmo ponto, em vez de fingir que está tocando.
+  if(t!==P.visto){P.visto=t;P.vistoEm=agora()} else if(agora()-P.vistoEm>2){pararP();desenha();return}
   while(P.prox<P.fila.length){const [,ini,dur,alt,,som=dur]=P.fila[P.prox],q=P.t0+(ini-P.pos)/r; if(q>t+.25) break; if(som) nota(alt,Math.max(q,t),som/r*.96); P.prox++}
   const acesas=new Set(P.d.notas.filter(x=>(!P.voz||x[0]===P.voz-1)&&x[1]<=pos&&pos<x[1]+x[2]).map(x=>x[4]));
   for(const x of P.d.silabas) if(x[0]<=pos&&pos<x[1]) acesas.add(x[2]);
@@ -407,7 +409,10 @@ function pararP(){
 function tocarP(){
   if(!P.d) return;
   if(navigator.audioSession) navigator.audioSession.type='playback'; // toca mesmo com o iPhone no silencioso
-  som.pause(); P.ctx=P.ctx||new (window.AudioContext||window.webkitAudioContext)(); P.ctx.resume();
+  som.pause();
+  // Um canal de som novo a cada vez: no iPhone, o antigo pode ficar travado depois de uma interrupção (tela bloqueada, ligação, outro áudio).
+  try{P.ctx?.close().catch(()=>{})}catch{}
+  P.ctx=new (window.AudioContext||window.webkitAudioContext)(); P.ctx.resume().catch(()=>{}); P.visto=-1;
   // Volta ao começo da nota do soprano em que parou.
   const pos=Math.max(0,...P.d.notas.filter(x=>x[0]===0&&x[1]<=P.pos+.001).map(x=>x[1]));
   partir(pos); P.toca=true; P.quando=agora(); P.timer=setInterval(passo,40);
