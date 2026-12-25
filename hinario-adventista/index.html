@@ -159,7 +159,7 @@ const nomeSecao=id=>(S.find(s=>s.id===id)?.nome||'').replace('Cristâ','Cristã'
 const embaralha=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
 
 function tocar(n){
-  if(SITE){pararP();atual=n;gravar('ultimo',n);$('#tela').hidden=false;$('#tela').scrollTop=0;desenha();return}
+  if(SITE){pararP();abriu(n);sugestao=null;atual=n;gravar('ultimo',n);$('#tela').hidden=false;$('#tela').scrollTop=0;desenha();return}
   pararP(); comeca(n); atual=n; som.src='audios/'+n+'.mp3';
   sugestao=null; som.play().catch(()=>{});
   gravar('ultimo',n);
@@ -204,6 +204,16 @@ function anota(){
 som.addEventListener('play',()=>{ if(!E) return; if(agora()-E.t>1800){const n=E.n;comeca(n)} E.c=som.currentTime; E.t=agora(); E.anda=true; });
 som.addEventListener('pause',()=>{ soma(); anota(); if(E) E.anda=false; });
 som.addEventListener('timeupdate',soma);
+// No site não há música cantada: conta o tempo com o hino aberto. Tipo 3: aberto por escolha; 1: aberto pela sugestão.
+let V=null;
+function abriu(n){ fechou(); V={n,ini:agora(),seg:0,t:agora(),k:sugerido?1:3,linha:null}; }
+function somaV(){
+  if(!V?.t) return;
+  V.seg+=Math.min(agora()-V.t,1800); V.t=0; if(V.seg<MINIMO) return;
+  if(!V.linha) escutas.push(V.linha=[V.n,Math.round(V.ini),0,V.k]);
+  V.linha[2]=Math.round(V.seg); guardaEscutas();
+}
+function fechou(){ somaV(); V=null; }
 function anotaPartitura(){
   const s=agora()-P.quando, u=escutas.at(-1); if(!P.quando||s<5) return;
   if(u&&u[3]===2&&u[0]===P.n&&P.quando-P.parou<600) u[2]+=Math.round(s); else escutas.push([P.n,Math.round(P.quando),Math.round(s),2]);
@@ -211,12 +221,13 @@ function anotaPartitura(){
 }
 // Os 20 mais ouvidos dos últimos 90 dias. O que veio da própria sugestão fica fora, senão a lista nunca mudaria.
 function frequentes(){
-  const conta=l=>{const q={};for(const [n,,s,k] of l) if(!k&&porN[n]){q[n]=q[n]||[0,0];q[n][0]++;q[n][1]+=s} return Object.keys(q).map(Number).sort((a,b)=>q[b][0]-q[a][0]||q[b][1]-q[a][1])};
+  const conta=l=>{const q={};for(const [n,,s,k] of l) if(k===(SITE?3:0)&&porN[n]){q[n]=q[n]||[0,0];q[n][0]++;q[n][1]+=s} return Object.keys(q).map(Number).sort((a,b)=>q[b][0]-q[a][0]||q[b][1]-q[a][1])};
   const r=conta(escutas.filter(x=>x[1]>agora()-90*86400)); return (r.length?r:conta(escutas)).slice(0,20);
 }
 async function aoAbrir(){
-  if(SITE||!som.paused||P.toca) return;
+  if(!som.paused||P.toca) return;
   let f=frequentes(); if(!f.length) return;
+  if(SITE){if($('#tela').hidden){sugestao=f;desenha()} return}
   if('caches' in window) try{ // longe do Mac só dá para tocar o que está guardado
     const c=await caches.open('audios-v1'), tem=[];
     for(const n of f) if(await c.match(new URL('audios/'+n+'.mp3',location.href).href)) tem.push(n);
@@ -232,7 +243,7 @@ async function aoAbrir(){
 function agendaEnvio(){} function abreNuvem(){} function entrar(){}
 // Uma linha por vez que um hino foi ouvido, para analisar fora do app (Python, planilha).
 function csvEscutas(){
-  const d2=x=>String(x).padStart(2,'0'), asp=s=>'"'+String(s??'').replace(/"/g,'""')+'"', tipos=['escolhido','sugestão','partitura'];
+  const d2=x=>String(x).padStart(2,'0'), asp=s=>'"'+String(s??'').replace(/"/g,'""')+'"', tipos=['escolhido','sugestão','partitura','aberto no site'];
   const quando=s=>{const d=new Date(s*1000);return `${d.getFullYear()}-${d2(d.getMonth()+1)}-${d2(d.getDate())} ${d2(d.getHours())}:${d2(d.getMinutes())}:${d2(d.getSeconds())}`};
   return ['data_hora,numero,titulo,segundos,tipo',...escutas.map(([n,ini,seg,k])=>[quando(ini),n,asp(porN[n]?.titulo),seg,tipos[k||0]].join(','))].join('\n')+'\n';
 }
@@ -243,7 +254,8 @@ function baixarCsv(){
 }
 let saiu=0;
 document.addEventListener('visibilitychange',()=>{
-  if(document.hidden){saiu=agora();soma();anota()}
+  if(document.hidden){saiu=agora();soma();anota();somaV()}
+  else if(V&&!$('#tela').hidden) V.t=agora();
   else if(saiu&&agora()-saiu>900&&!$('#dig')) aoAbrir();
 });
 function item(n){
@@ -408,7 +420,7 @@ function desenha(){
   $('#pg').innerHTML=pagina(); scrollTo(0,y);
   $('#nav').innerHTML=[['hinos','Hinos'],['bib','Biblioteca'],['cat','Categorias']].map(([k,t])=>`<button class="${aba===k?'on':''}" data-a="aba" data-k="${k}">${t}</button>`).join('');
   const g=$('#sug'); g.hidden=!sugestao||!$('#tela').hidden;
-  if(sugestao) g.innerHTML=`<p>Tocar os hinos que você mais ouve?<br><small>Começa com ${sugestao[0]} - ${esc(porN[sugestao[0]].titulo)}</small></p><div class="acoes"><button data-a="naoSug">Agora não</button><button class="p" data-a="simSug">▶ Tocar</button></div>`;
+  if(sugestao) g.innerHTML=`<p>${SITE?'Abrir os hinos que você mais usa?':'Tocar os hinos que você mais ouve?'}<br><small>Começa com ${sugestao[0]} - ${esc(porN[sugestao[0]].titulo)}</small></p><div class="acoes"><button data-a="naoSug">Agora não</button><button class="p" data-a="simSug">${SITE?'Abrir':'▶ Tocar'}</button></div>`;
   const m=$('#mini'); m.hidden=!atual||!!SITE;
   if(atual&&!SITE) m.innerHTML=`<button class="m" data-a="abretela">${atual} - ${esc(porN[atual].titulo)}</button><button class="ic" data-a="ant">⏮</button><button class="ic" data-a="pausa">${som.paused?'▶':'⏸'}</button><button class="ic" data-a="prox">⏭</button>`;
   if(!$('#tela').hidden) tela();
@@ -435,7 +447,7 @@ const acao={
   nova:()=>{const k=prompt('Nome da playlist:')?.trim(); if(k&&!listas[k]){listas[k]=[];gravar('listas',listas)}},
   apaga:()=>{if(confirm('Apagar a playlist "'+aberta+'"?')){delete listas[aberta];gravar('listas',listas);aberta=null}},
   abretela:()=>{$('#tela').hidden=false},
-  fecha:()=>{pararP();$('#tela').hidden=true},
+  fecha:()=>{pararP();if(SITE)fechou();$('#tela').hidden=true},
   guardar:()=>{guardar()},
   vista:(n,k)=>{pararP();vista=k;gravar('vista',k)},
   pToca:()=>{P.toca?pararP():tocarP()},
@@ -444,7 +456,7 @@ const acao={
   pVoz:n=>{P.voz=n;if(P.toca)partir(agoraP())},
   simSug:()=>{sugerido=true;fila=ordem=sugestao;pos=0;tocar(fila[0])},
   naoSug:()=>{sugestao=null},
-  entrar, csv:()=>{soma();anota();baixarCsv()},
+  entrar, csv:()=>{soma();anota();somaV();baixarCsv()},
   pausa, ant:()=>pular(-1), prox:()=>pular(1),
   aleat:()=>{aleat=!aleat;gravar('aleat',aleat);if(fila.length){ordem=aleat?[atual,...embaralha(fila.filter(x=>x!==atual))]:fila;pos=ordem.indexOf(atual)}},
   rep:()=>{repetir=!repetir;gravar('repetir',repetir)}

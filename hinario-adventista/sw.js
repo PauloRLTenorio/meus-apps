@@ -1,5 +1,5 @@
 // Guarda o site no aparelho para abrir também sem internet.
-const APP='hinario-app-5cf17cd2d6', DIG='hinario-partituras';
+const APP='hinario-app-a53c2be92d', DIG='hinario-partituras';
 self.addEventListener('install',e=>e.waitUntil(caches.open(APP).then(c=>c.addAll(["./","3ba9035004/hinos.bin","3ba9035004/letras.bin","3ba9035004/partituras.bin","chaves.json","manifest.json","icone.png"].map(u=>new Request(u,{cache:'reload'})))).then(()=>skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(l=>Promise.all(l.filter(k=>k.startsWith('hinario-app-')&&k!==APP).map(k=>caches.delete(k)))).then(()=>clients.claim())));
 // As chaves vêm sempre da internet quando há (para uma senha cancelada parar de valer); sem internet, usa as guardadas.
