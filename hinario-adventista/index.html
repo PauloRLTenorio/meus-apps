@@ -30,8 +30,12 @@ button{cursor:pointer}
 .ic{padding:10px 8px;font-size:20px;color:var(--s)}
 .ic.fav{color:#ff5d6c}
 .linha{display:flex;justify-content:space-between;width:100%;padding:15px 16px;border-bottom:1px solid var(--l);text-align:left}
-.linha span{color:var(--s)}
+.linha{gap:12px}
+.linha span{color:var(--s);white-space:nowrap}
 .voltar{color:var(--a);padding:12px 16px}
+.linha span.muitos{color:#ff5d6c;font-weight:600}
+.alerta{margin:0 16px 14px;padding:14px;border-radius:14px;background:#3a1417;border:1px solid #ff5d6c;line-height:1.4}
+.alerta .acoes{margin:12px 0 0}
 .vazio{color:var(--s);margin:12px 16px}
 #mini,nav{position:fixed;left:0;right:0;background:#171a1d;border-top:1px solid var(--l)}
 nav{bottom:0;display:flex;padding-bottom:env(safe-area-inset-bottom)}
@@ -93,23 +97,47 @@ nav button.on{color:var(--a);font-weight:600}
 <script>
 // Abre o conteúdo cifrado. A chave fica neste aparelho sem poder ser lida nem copiada pela página.
 window.SITE=(()=>{
-  const SAL=Uint8Array.from(atob('Km5YFxh2TXMZuHCyHjz5BA=='),c=>c.charCodeAt(0)); let chave=null;
+  const de64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0)), SAL=de64('Km5YFxh2TXMZuHCyHjz5BA=='); let chave=null;
   const banco=f=>new Promise((ok,er)=>{const q=indexedDB.open('hinario',1);q.onupgradeneeded=()=>q.result.createObjectStore('k');q.onerror=()=>er(q.error);q.onsuccess=()=>{const t=q.result.transaction('k','readwrite'),r=f(t.objectStore('k'));t.oncomplete=()=>{q.result.close();ok(r.result)};t.onerror=()=>er(t.error)}});
-  const abreBuf=async(b,k)=>{const claro=await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},k,b.slice(12));return new Response(new Blob([claro]).stream().pipeThrough(new DecompressionStream('gzip'))).json()};
-  const abre=async r=>abreBuf(await r.arrayBuffer(),chave);
+  const le=k=>banco(s=>s.get(k)).catch(()=>null), poe=(k,v)=>banco(s=>s.put(v,k)).catch(()=>{});
+  const claro=(b,k)=>crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},k,b.slice(12));
+  const abre=async r=>new Response(new Blob([await claro(await r.arrayBuffer(),chave)]).stream().pipeThrough(new DecompressionStream('gzip'))).json();
   const derivar=async s=>crypto.subtle.deriveKey({name:'PBKDF2',salt:SAL,iterations:600000,hash:'SHA-256'},await crypto.subtle.importKey('raw',new TextEncoder().encode(s.normalize('NFC').trim()),'PBKDF2',false,['deriveKey']),{name:'AES-GCM',length:256},false,['decrypt']);
+  // Procura em chaves.json a parte desta senha. Se não houver, a senha está errada ou foi cancelada.
+  async function achar(k){
+    const r=await fetch('chaves.json'); if(!r.ok) throw 0; const l=await r.json();
+    for(const p of l.pessoas) try{const q=JSON.parse(new TextDecoder().decode(await claro(de64(p.c),k))); chave=await crypto.subtle.importKey('raw',de64(q.d),'AES-GCM',false,['decrypt']); eu.pasta=l.versao+'/'; return {id:p.id,prova:q.prova}}catch(e){if(e?.name!=='OperationError') throw e}
+    return null;
+  }
+  function tipo(){
+    const u=navigator.userAgent, a=/iPhone/.test(u)?'iPhone':/iPad/.test(u)||/Macintosh/.test(u)&&navigator.maxTouchPoints>1?'iPad':/Android/.test(u)?(/Mobile/.test(u)?'Celular Android':'Tablet Android'):/Windows/.test(u)?'Windows':/Macintosh/.test(u)?'Mac':/CrOS/.test(u)?'Chromebook':/Linux/.test(u)?'Linux':'Outro';
+    const n=/Edg/.test(u)?'Edge':/SamsungBrowser/.test(u)?'Samsung':/OPR|Opera/.test(u)?'Opera':/Firefox|FxiOS/.test(u)?'Firefox':/Chrome|CriOS/.test(u)?'Chrome':/Safari/.test(u)?'Safari':'outro navegador';
+    return a+' · '+n+(navigator.standalone||matchMedia('(display-mode: standalone)').matches?' (ícone na tela)':'');
+  }
+  // Anota uma vez cada aparelho em que a senha foi usada: data, hora e tipo. Sem internet, tenta na próxima abertura.
+  async function registrar(p){
+    if(await le('registrado')===p.id) return;
+    let ap=await le('aparelho'); if(!ap){ap=Array.from(crypto.getRandomValues(new Uint8Array(8)),x=>x.toString(16).padStart(2,'0')).join(''); await poe('aparelho',ap)}
+    const doc='projects/hinario-adventista-a9738/databases/(default)/documents', s=x=>({stringValue:x});
+    const r=await fetch('https://firestore.googleapis.com/v1/'+doc+':commit',{method:'POST',body:JSON.stringify({writes:[{update:{name:doc+'/acessos/'+p.id+'-'+ap,fields:{p:s(p.id),prova:s(p.prova),tipo:s(tipo())}},updateTransforms:[{fieldPath:'quando',setToServerValue:'REQUEST_TIME'}],currentDocument:{exists:false}}]})});
+    if(r.ok||r.status===409) await poe('registrado',p.id);
+  }
   async function entrar(comecar){
-    const f=document.querySelector('#senha'), i=document.querySelector('#senhaI'), t=document.querySelector('#senhaT'); let prova;
-    const busca=async()=>prova??=await fetch('hinos.bin').then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()});
-    try{const g=await banco(s=>s.get('chave')); if(g){await abreBuf(await busca(),g);chave=g;return comecar()}}catch(e){if(e?.name!=='OperationError') t.textContent='Não consegui abrir. Confira a internet e digite a senha.'}
+    const f=document.querySelector('#senha'), i=document.querySelector('#senhaI'), t=document.querySelector('#senhaT');
+    const abriu=p=>{registrar(p).catch(()=>{}); comecar()}, g=await le('chave');
+    if(g) try{
+      const p=await achar(g); if(p) return abriu(p);
+      await banco(s=>{s.delete('chave');return s.delete('registrado')}); for(const c of await caches.keys()) if(c==='hinario-partituras') await caches.delete(c);
+      t.textContent='Esta senha não vale mais. Digite a senha nova.';
+    }catch{t.textContent='Não consegui abrir. Confira a internet e digite a senha.'}
     f.hidden=false;
     f.addEventListener('submit',async e=>{
       e.preventDefault(); t.textContent='Abrindo…';
-      try{const k=await derivar(i.value); await abreBuf(await busca(),k); chave=k; await banco(s=>s.put(k,'chave')).catch(()=>{}); f.remove(); comecar()}
-      catch(e){t.textContent=e?.name==='OperationError'?'Senha errada. Tente de novo.':'Não consegui abrir. Confira a internet.'}
+      try{const k=await derivar(i.value), p=await achar(k); if(!p){t.textContent='Senha errada. Tente de novo.';return} await poe('chave',k); f.remove(); abriu(p)}
+      catch{t.textContent='Não consegui abrir. Confira a internet.'}
     });
   }
-  return {abre,entrar};
+  const eu={abre,entrar,pasta:''}; return eu;
 })();
 </script>
 <script>
@@ -126,7 +154,7 @@ let letras={}, digitais={}, vista=ler('vista','letra');
 let fila=[], ordem=[], pos=0, atual=null;
 let aba='hinos', aberta=null, busca='';
 
-const abreJson=u=>fetch(u).then(r=>{if(!r.ok)throw 0;return SITE?SITE.abre(r):r.json()}), dados=n=>n+(SITE?'.bin':'.json');
+const abreJson=u=>fetch(u).then(r=>{if(!r.ok)throw 0;return SITE?SITE.abre(r):r.json()}), dados=n=>(SITE?SITE.pasta:'')+n+(SITE?'.bin':'.json');
 const nomeSecao=id=>(S.find(s=>s.id===id)?.nome||'').replace('Cristâ','Cristã');
 const embaralha=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
 
@@ -266,7 +294,7 @@ async function guardar(){
   guardando=false; trava?.release(); desenha();
 }
 function pagina(){
-  if(aba==='hinos') return `<h1>Hinos</h1><input class="busca" id="q" type="search" placeholder="Busque por título ou número" value="${esc(busca)}">${acoes()}<div id="lst">${lista()}</div>`;
+  if(aba==='hinos') return `<h1>Hinos</h1>${SITE?'':faixaAcessos()}<input class="busca" id="q" type="search" placeholder="Busque por título ou número" value="${esc(busca)}">${acoes()}<div id="lst">${lista()}</div>`;
   if(aba==='cat'){
     if(aberta!=null) return `<button class="voltar" data-a="volta">‹ Categorias</button><h1>${esc(nomeSecao(aberta))}</h1>${acoes()}${lista()}`;
     return '<h1>Categorias</h1>'+S.filter(s=>!s.pai).map(p=>{
@@ -274,10 +302,11 @@ function pagina(){
       return `<h3>${esc(nomeSecao(p.id))}</h3>`+alvo.map(s=>`<button class="linha" data-a="abre" data-k="${s.id}">${esc(nomeSecao(s.id))}<span>›</span></button>`).join('');
     }).join('');
   }
+  if(aberta?.ac) return listaAcessos(aberta.ac);
   if(aberta!=null) return `<button class="voltar" data-a="volta">‹ Biblioteca</button><h1>${aberta==='★'?'Favoritos':esc(aberta)}</h1>${acoes()}${lista()}${aberta==='★'?'':'<div style="padding:16px"><button class="bt" data-a="apaga">Apagar esta playlist</button></div>'}`;
   return `<h1>Biblioteca</h1><button class="linha" data-a="abre" data-k="★">♥ Favoritos<span>${favs.length} ›</span></button><h3>Minhas playlists</h3>`
     +Object.keys(listas).map(k=>`<button class="linha" data-a="abre" data-k="${esc(k)}">${esc(k)}<span>${listas[k].length} ›</span></button>`).join('')
-    +'<div style="padding:16px"><button class="bt" data-a="nova">+ Nova playlist</button></div>'+caixaGuardar()+(SITE?'<h3>Histórico</h3>':`<h3>Cópia na nuvem</h3><div id="nuvem">${textoNuvem()}</div>`)+(escutas.length?'<div style="padding:0 16px"><button class="bt" data-a="csv">Baixar o histórico (CSV)</button></div>':'');
+    +'<div style="padding:16px"><button class="bt" data-a="nova">+ Nova playlist</button></div>'+caixaGuardar()+(SITE?'<h3>Histórico</h3>':`<h3>Cópia na nuvem</h3><div id="nuvem">${textoNuvem()}</div>`+caixaAcessos())+(escutas.length?'<div style="padding:0 16px"><button class="bt" data-a="csv">Baixar o histórico (CSV)</button></div>':'');
 }
 const fmt=t=>isFinite(t)?Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0'):'0:00';
 
@@ -291,7 +320,7 @@ function paginas(n){
 // Partitura digital: desenho pronto + notas [voz, início, duração, altura, id], tempos em semínimas.
 const VOZES=['Todas','Soprano','Contralto','Tenor','Baixo'];
 const P={n:null,d:null,toca:false,pos:0,voz:0,vel:ler('vel',100),ctx:null,saida:null,t0:0,prox:0,fila:[],timer:0,trava:null,quando:0,parou:0};
-const urlDig=n=>`partituras/${dados(n)}?v=${digitais[n]}`;
+const urlDig=n=>dados('partituras/'+n)+'?v='+digitais[n];
 function digital(n){
   if(P.n!==n){ pararP(); P.n=n; P.d=null; P.pos=0;
     abreJson(urlDig(n)).then(d=>{if(P.n===n){P.d=esticar(d);desenha()}}).catch(()=>{if(P.n===n){P.n=null;const e=$('#dig');if(e)e.innerHTML='<p style="color:#333;padding:8px">Não consegui abrir a partitura. '+(SITE?'Confira a internet.':'Confira se o Mac está ligado.')+'</p>'}});
@@ -398,9 +427,11 @@ const acao={
   mais:n=>paraPlaylist(n),
   play:()=>{aleat=false;gravar('aleat',aleat);iniciar(visiveis())},
   aleatorio:()=>{aleat=true;gravar('aleat',aleat);iniciar(visiveis())},
-  aba:(n,k)=>{if(k==='bib')abreNuvem();aba=k;aberta=null;scrollTo(0,0)},
+  aba:(n,k)=>{if(k==='bib'){abreNuvem();if(!SITE)verAcessos()}aba=k;aberta=null;scrollTo(0,0)},
   abre:(n,k)=>{aberta=aba==='cat'?+k:k;scrollTo(0,0)},
   volta:()=>{aberta=null},
+  verAc:(n,k)=>{acao.okAc(n,k);aba='bib';aberta={ac:k};scrollTo(0,0)},
+  okAc:(n,k)=>gravar('acessosVisto',{...ler('acessosVisto',{}),[k]:deSenha(k).length}),
   nova:()=>{const k=prompt('Nome da playlist:')?.trim(); if(k&&!listas[k]){listas[k]=[];gravar('listas',listas)}},
   apaga:()=>{if(confirm('Apagar a playlist "'+aberta+'"?')){delete listas[aberta];gravar('listas',listas);aberta=null}},
   abretela:()=>{$('#tela').hidden=false},
