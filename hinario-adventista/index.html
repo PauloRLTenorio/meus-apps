@@ -1,0 +1,457 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Hinário Adventista">
+<meta name="robots" content="noindex,nofollow">
+<title>Hinário Adventista</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icone.png">
+<style>
+:root{--f:#101214;--c:#1d2023;--t:#f2f2f2;--s:#8e9398;--a:#4fb3a9;--l:#2a2e32}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--f);color:var(--t);font:16px -apple-system,system-ui,sans-serif;padding:env(safe-area-inset-top) 0 calc(150px + env(safe-area-inset-bottom))}
+h1{margin:18px 16px 10px;font-size:32px}
+h3{margin:22px 16px 6px;color:var(--s);font-size:15px;font-weight:600}
+button,input{font:inherit;color:inherit;border:0;background:none}
+button{cursor:pointer}
+.busca{display:block;width:calc(100% - 32px);margin:0 16px 10px;padding:11px 14px;border-radius:12px;background:var(--c);outline:none}
+.acoes{display:flex;gap:10px;margin:0 16px 8px}
+.acoes button{flex:1;padding:12px;border-radius:24px;background:var(--c);font-weight:600}
+.acoes button.p{background:var(--a);color:#06201d}
+.item{display:flex;align-items:center;gap:4px;padding:0 8px;border-bottom:1px solid var(--l)}
+.item .m{flex:1;min-width:0;text-align:left;padding:11px 4px}
+.item .m div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.item small{color:var(--s)}
+.item.on .m div:first-child{color:var(--a);font-weight:600}
+.ic{padding:10px 8px;font-size:20px;color:var(--s)}
+.ic.fav{color:#ff5d6c}
+.linha{display:flex;justify-content:space-between;width:100%;padding:15px 16px;border-bottom:1px solid var(--l);text-align:left}
+.linha span{color:var(--s)}
+.voltar{color:var(--a);padding:12px 16px}
+.vazio{color:var(--s);margin:12px 16px}
+#mini,nav{position:fixed;left:0;right:0;background:#171a1d;border-top:1px solid var(--l)}
+nav{bottom:0;display:flex;padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;padding:12px 0;color:var(--s)}
+nav button.on{color:var(--a);font-weight:600}
+#mini{bottom:calc(46px + env(safe-area-inset-bottom));display:flex;align-items:center;padding:6px 8px}
+#mini[hidden]{display:none}
+#mini .m{flex:1;min-width:0;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:10px 8px}
+#mini .ic{color:var(--t);font-size:24px}
+#tela{position:fixed;inset:0;background:var(--f);overflow:auto;padding:calc(env(safe-area-inset-top) + 8px) 18px 40px;z-index:5}
+#tela[hidden]{display:none}
+#tela h2{margin:6px 0 2px}
+#tela p{line-height:1.5}
+#barra{width:100%;accent-color:var(--a);margin-top:18px}
+.tempo{display:flex;justify-content:space-between;color:var(--s);font-size:13px}
+.ctl{display:flex;justify-content:space-around;align-items:center;margin:8px 0 18px}
+.ctl .ic{font-size:28px;color:var(--t)}
+.ctl .ic.lig{color:var(--a)}
+.ctl .ic.fav{color:#ff5d6c}
+.abas{display:flex;gap:8px;margin:6px 0 10px}
+.abas button{flex:1;padding:10px;border-radius:10px;background:var(--c)}
+.abas button.on{background:var(--a);color:#06201d;font-weight:600}
+.letra{white-space:pre-wrap;font-size:20px;line-height:1.55}
+#dig{background:#fff;border-radius:8px;padding:4px}
+#dig svg{display:block;width:100%;height:auto}
+#dig .on>.notehead *,#dig .on>.stem *{fill:#e0301e;stroke:#e0301e}
+#dig .verse.on *{fill:#e0301e}
+.toca{position:sticky;top:env(safe-area-inset-top);z-index:2;background:var(--f);padding:6px 0 8px}
+.toca .abas{gap:5px;margin:6px 0}
+.toca .abas button{padding:9px 2px;font-size:13px}
+.vel{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--s)}
+.vel input{flex:1;min-width:0;accent-color:var(--a)}
+.vel span{min-width:42px;text-align:right}
+.vel .bt{width:auto;margin:0;padding:7px 12px;font-size:14px}
+.vel .bt.on{background:var(--a);color:#06201d;font-weight:600}
+#sug{position:fixed;left:12px;right:12px;bottom:calc(112px + env(safe-area-inset-bottom));z-index:4;background:var(--c);border:1px solid var(--l);border-radius:16px;padding:14px 16px;box-shadow:0 8px 30px #000a}
+#sug p{margin:0 0 12px;line-height:1.4}
+#sug small{color:var(--s)}
+#sug .acoes{margin:0}
+#sug .acoes button{background:var(--l)}
+#sug .acoes button.p{background:var(--a)}
+.bt{display:block;width:100%;text-align:center;padding:13px;border-radius:12px;background:var(--c);margin:10px 0}
+#senha{position:fixed;inset:0;z-index:9;background:var(--f);display:flex;flex-direction:column;justify-content:center;padding:24px;gap:12px}
+#senha[hidden]{display:none}
+#senha h1{margin:0 0 4px}
+#senha p{margin:0;color:var(--s);line-height:1.4}
+#senha input{width:100%;padding:14px;border-radius:12px;background:var(--c);outline:none;font-size:17px}
+#senha .bt{background:var(--a);color:#06201d;font-weight:600}
+</style>
+</head>
+<body>
+<form id="senha" hidden><h1>Hinário Adventista</h1><p id="senhaT">Digite a senha. É só uma vez neste aparelho.</p><input id="senhaI" type="password" autocomplete="current-password" aria-label="Senha" required><button class="bt">Entrar</button></form>
+<main id="pg"></main>
+<div id="sug" hidden></div>
+<div id="mini" hidden></div>
+<nav id="nav"></nav>
+<section id="tela" hidden></section>
+<audio id="som" preload="auto"></audio>
+<script>
+// Abre o conteúdo cifrado. A chave fica neste aparelho sem poder ser lida nem copiada pela página.
+window.SITE=(()=>{
+  const SAL=Uint8Array.from(atob('Km5YFxh2TXMZuHCyHjz5BA=='),c=>c.charCodeAt(0)); let chave=null;
+  const banco=f=>new Promise((ok,er)=>{const q=indexedDB.open('hinario',1);q.onupgradeneeded=()=>q.result.createObjectStore('k');q.onerror=()=>er(q.error);q.onsuccess=()=>{const t=q.result.transaction('k','readwrite'),r=f(t.objectStore('k'));t.oncomplete=()=>{q.result.close();ok(r.result)};t.onerror=()=>er(t.error)}});
+  const abreBuf=async(b,k)=>{const claro=await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},k,b.slice(12));return new Response(new Blob([claro]).stream().pipeThrough(new DecompressionStream('gzip'))).json()};
+  const abre=async r=>abreBuf(await r.arrayBuffer(),chave);
+  const derivar=async s=>crypto.subtle.deriveKey({name:'PBKDF2',salt:SAL,iterations:600000,hash:'SHA-256'},await crypto.subtle.importKey('raw',new TextEncoder().encode(s.normalize('NFC').trim()),'PBKDF2',false,['deriveKey']),{name:'AES-GCM',length:256},false,['decrypt']);
+  async function entrar(comecar){
+    const f=document.querySelector('#senha'), i=document.querySelector('#senhaI'), t=document.querySelector('#senhaT'); let prova;
+    const busca=async()=>prova??=await fetch('hinos.bin').then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()});
+    try{const g=await banco(s=>s.get('chave')); if(g){await abreBuf(await busca(),g);chave=g;return comecar()}}catch(e){if(e?.name!=='OperationError') t.textContent='Não consegui abrir. Confira a internet e digite a senha.'}
+    f.hidden=false;
+    f.addEventListener('submit',async e=>{
+      e.preventDefault(); t.textContent='Abrindo…';
+      try{const k=await derivar(i.value); await abreBuf(await busca(),k); chave=k; await banco(s=>s.put(k,'chave')).catch(()=>{}); f.remove(); comecar()}
+      catch(e){t.textContent=e?.name==='OperationError'?'Senha errada. Tente de novo.':'Não consegui abrir. Confira a internet.'}
+    });
+  }
+  return {abre,entrar};
+})();
+</script>
+<script>
+// SITE só existe na versão com senha, feita por ferramentas/site.mjs: sem áudio cantado e com o conteúdo cifrado.
+const SITE=window.SITE||null, CDIG=SITE?'hinario-partituras':'partituras-v1';
+const $=s=>document.querySelector(s), som=$('#som');
+const limpa=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9 ]/g,'');
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const ler=(k,d)=>{try{return JSON.parse(localStorage.getItem((SITE?'hinario.':'')+k))??d}catch{return d}};
+const gravar=(k,v)=>localStorage.setItem((SITE?'hinario.':'')+k,JSON.stringify(v));
+let H=[], S=[], porN={};
+let favs=ler('favs',[]), listas=ler('listas',{}), aleat=ler('aleat',false), repetir=ler('repetir',false);
+let letras={}, digitais={}, vista=ler('vista','letra');
+let fila=[], ordem=[], pos=0, atual=null;
+let aba='hinos', aberta=null, busca='';
+
+const abreJson=u=>fetch(u).then(r=>{if(!r.ok)throw 0;return SITE?SITE.abre(r):r.json()}), dados=n=>n+(SITE?'.bin':'.json');
+const nomeSecao=id=>(S.find(s=>s.id===id)?.nome||'').replace('Cristâ','Cristã');
+const embaralha=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+
+function tocar(n){
+  if(SITE){pararP();atual=n;gravar('ultimo',n);$('#tela').hidden=false;$('#tela').scrollTop=0;desenha();return}
+  pararP(); comeca(n); atual=n; som.src='audios/'+n+'.mp3';
+  sugestao=null; som.play().catch(()=>{});
+  gravar('ultimo',n);
+  if('mediaSession' in navigator) navigator.mediaSession.metadata=new MediaMetadata({title:n+' - '+porN[n].titulo,artist:'Hinário Adventista',album:nomeSecao(porN[n].secao)});
+  desenha();
+}
+function iniciar(lista,n){
+  if(!lista.length) return;
+  sugerido=false;
+  // Uma fila de um hino só ficaria se repetindo: nesse caso segue pelo hinário inteiro.
+  if(lista.length<2){ n??=lista[0]; lista=H.map(h=>h.n); }
+  fila=[...lista];
+  ordem=aleat?embaralha(fila):fila;
+  if(n==null) n=ordem[0];
+  else if(aleat) ordem=[n,...ordem.filter(x=>x!==n)];
+  pos=ordem.indexOf(n); tocar(n);
+}
+function pular(d){
+  if(!ordem.length) return iniciar(H.map(h=>h.n));
+  pos=(pos+d+ordem.length)%ordem.length; tocar(ordem[pos]);
+}
+function pausa(){ if(!atual) return iniciar(H.map(h=>h.n)); if(!som.src) return tocar(atual); som.paused?som.play():som.pause(); }
+
+// O que foi ouvido fica guardado só no aparelho, sem tela própria. Cada escuta: [hino, início em segundos, segundos ouvidos, tipo]. Tipo 0: escolhida; 1: veio da sugestão ao abrir; 2: notas da partitura.
+const MINIMO=30, agora=()=>Date.now()/1000;
+let escutas=ler('escutas',[]), E=null, sugerido=false, sugestao=null;
+const salvaEscutas=()=>{try{gravar('escutas',escutas)}catch{}};
+const guardaEscutas=()=>{salvaEscutas();agendaEnvio()};
+function comeca(n){ soma(); anota(); E={n,ini:agora(),seg:0,c:0,t:agora(),tipo:sugerido?1:0,anda:false,linha:null}; }
+function soma(){
+  if(!E) return;
+  const c=som.currentTime, t=agora(), d=c-E.c;
+  if(E.anda&&d>0) E.seg+=Math.min(d,t-E.t+1); // arrastar a barra não conta como ouvir
+  E.c=c; E.t=t;
+  if(E.seg-(E.linha?.[2]||0)>=(E.linha?15:MINIMO)) anota();
+}
+function anota(){
+  if(!E||E.seg<MINIMO) return;
+  if(!E.linha) escutas.push(E.linha=[E.n,Math.round(E.ini),0,E.tipo]);
+  if(E.linha[2]!==Math.round(E.seg)){E.linha[2]=Math.round(E.seg); guardaEscutas()}
+}
+som.addEventListener('play',()=>{ if(!E) return; if(agora()-E.t>1800){const n=E.n;comeca(n)} E.c=som.currentTime; E.t=agora(); E.anda=true; });
+som.addEventListener('pause',()=>{ soma(); anota(); if(E) E.anda=false; });
+som.addEventListener('timeupdate',soma);
+function anotaPartitura(){
+  const s=agora()-P.quando, u=escutas.at(-1); if(!P.quando||s<5) return;
+  if(u&&u[3]===2&&u[0]===P.n&&P.quando-P.parou<600) u[2]+=Math.round(s); else escutas.push([P.n,Math.round(P.quando),Math.round(s),2]);
+  P.parou=agora(); P.quando=0; guardaEscutas();
+}
+// Os 20 mais ouvidos dos últimos 90 dias. O que veio da própria sugestão fica fora, senão a lista nunca mudaria.
+function frequentes(){
+  const conta=l=>{const q={};for(const [n,,s,k] of l) if(!k&&porN[n]){q[n]=q[n]||[0,0];q[n][0]++;q[n][1]+=s} return Object.keys(q).map(Number).sort((a,b)=>q[b][0]-q[a][0]||q[b][1]-q[a][1])};
+  const r=conta(escutas.filter(x=>x[1]>agora()-90*86400)); return (r.length?r:conta(escutas)).slice(0,20);
+}
+async function aoAbrir(){
+  if(SITE||!som.paused||P.toca) return;
+  let f=frequentes(); if(!f.length) return;
+  if('caches' in window) try{ // longe do Mac só dá para tocar o que está guardado
+    const c=await caches.open('audios-v1'), tem=[];
+    for(const n of f) if(await c.match(new URL('audios/'+n+'.mp3',location.href).href)) tem.push(n);
+    if(tem.length<f.length){
+      const corta=new AbortController(), rel=setTimeout(()=>corta.abort(),2500);
+      const mac=await fetch('hinos.json',{method:'HEAD',cache:'no-store',signal:corta.signal}).then(r=>r.ok,()=>false); clearTimeout(rel);
+      if(!mac) f=tem;
+    }
+  }catch{}
+  if(!f.length||!som.paused||P.toca) return;
+  sugestao=f; desenha();
+}
+function agendaEnvio(){} function abreNuvem(){} function entrar(){}
+// Uma linha por vez que um hino foi ouvido, para analisar fora do app (Python, planilha).
+function csvEscutas(){
+  const d2=x=>String(x).padStart(2,'0'), asp=s=>'"'+String(s??'').replace(/"/g,'""')+'"', tipos=['escolhido','sugestão','partitura'];
+  const quando=s=>{const d=new Date(s*1000);return `${d.getFullYear()}-${d2(d.getMonth()+1)}-${d2(d.getDate())} ${d2(d.getHours())}:${d2(d.getMinutes())}:${d2(d.getSeconds())}`};
+  return ['data_hora,numero,titulo,segundos,tipo',...escutas.map(([n,ini,seg,k])=>[quando(ini),n,asp(porN[n]?.titulo),seg,tipos[k||0]].join(','))].join('\n')+'\n';
+}
+function baixarCsv(){
+  const f=new File([csvEscutas()],'hinos-ouvidos.csv',{type:'text/csv'});
+  if(navigator.maxTouchPoints>0&&navigator.canShare?.({files:[f]})) return navigator.share({files:[f]}).catch(()=>{}); // no iPhone: "Salvar em Arquivos"
+  const a=document.createElement('a'), u=URL.createObjectURL(f); a.href=u; a.download=f.name; document.body.append(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u),60000);
+}
+let saiu=0;
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden){saiu=agora();soma();anota()}
+  else if(saiu&&agora()-saiu>900&&!$('#dig')) aoAbrir();
+});
+function item(n){
+  const h=porN[n];
+  return `<div class="item ${n===atual?'on':''}"><button class="m" data-a="tocar" data-n="${n}"><div>${n} - ${esc(h.titulo)}</div><div><small>${esc(nomeSecao(h.secao))}</small></div></button>
+  <button class="ic ${favs.includes(n)?'fav':''}" data-a="fav" data-n="${n}" aria-label="Favoritar">${favs.includes(n)?'♥':'♡'}</button>
+  <button class="ic" data-a="mais" data-n="${n}" aria-label="Adicionar à playlist">⋯</button></div>`;
+}
+const acoes=()=>`<div class="acoes"><button data-a="aleatorio">⤨ Aleatório</button><button class="p" data-a="play">▶ Play</button></div>`;
+
+function visiveis(){
+  if(aba==='hinos'){const q=limpa(busca.trim());
+    if(!q) return H.map(h=>h.n);
+    if(/^\d+$/.test(q)) return H.filter(h=>String(h.n).startsWith(q)).map(h=>h.n);
+    return H.filter(h=>h.busca.includes(q)).map(h=>h.n);}
+  if(aba==='cat') return H.filter(h=>h.secao===aberta).map(h=>h.n);
+  if(aba==='bib') return aberta==='★'?favs.filter(n=>porN[n]).sort((a,b)=>a-b):(listas[aberta]||[]);
+  return [];
+}
+function lista(){
+  const v=visiveis();
+  return v.length?v.map(item).join(''):'<p class="vazio">Nenhum hino aqui ainda.</p>';
+}
+let guardados=0, guardando=false, aviso='';
+function caixaGuardar(){
+  if(SITE||!('caches' in window)) return '';
+  const texto=guardando?'Pausar':guardados>=H.length?'':guardados?'Continuar':'Guardar os hinos neste aparelho (2,7 GB)';
+  return `<h3>Usar sem o Mac</h3><p class="vazio">${guardados} de ${H.length} hinos guardados${guardados>=H.length?' ✓':''}<br>${esc(aviso)}</p>${texto?`<div style="padding:0 16px"><button class="bt" data-a="guardar">${texto}</button></div>`:''}`;
+}
+async function contar(){ if('caches' in window) guardados=(await (await caches.open('audios-v1')).keys()).length; }
+async function guardar(){
+  if(guardando){guardando=false;return}
+  guardando=true; aviso='Deixe o app aberto e a tela ligada.';
+  let trava; try{trava=await navigator.wakeLock?.request('screen')}catch{}
+  try{
+    await navigator.storage?.persist?.();
+    const c=await caches.open('audios-v1');
+    guardados=(await c.keys()).length;
+    for(const h of H){
+      if(!guardando) break;
+      const u=new URL('audios/'+h.n+'.mp3',location.href).href;
+      if(await c.match(u)) continue;
+      const r=await fetch(u,{cache:'no-store'}); if(r.status!==200) throw new Error('hino '+h.n);
+      await c.put(u,r); guardados++; if(aba==='bib') desenha();
+    }
+    aviso=guardados>=H.length?'Pronto: pode desligar o Mac.':'Pausado.';
+  }catch(e){aviso='Parou ('+e.message+'). Confira se o Mac está ligado e toque em Continuar.'}
+  guardando=false; trava?.release(); desenha();
+}
+function pagina(){
+  if(aba==='hinos') return `<h1>Hinos</h1><input class="busca" id="q" type="search" placeholder="Busque por título ou número" value="${esc(busca)}">${acoes()}<div id="lst">${lista()}</div>`;
+  if(aba==='cat'){
+    if(aberta!=null) return `<button class="voltar" data-a="volta">‹ Categorias</button><h1>${esc(nomeSecao(aberta))}</h1>${acoes()}${lista()}`;
+    return '<h1>Categorias</h1>'+S.filter(s=>!s.pai).map(p=>{
+      const filhos=S.filter(s=>s.pai===p.id), alvo=[p,...filhos].filter(s=>H.some(h=>h.secao===s.id));
+      return `<h3>${esc(nomeSecao(p.id))}</h3>`+alvo.map(s=>`<button class="linha" data-a="abre" data-k="${s.id}">${esc(nomeSecao(s.id))}<span>›</span></button>`).join('');
+    }).join('');
+  }
+  if(aberta!=null) return `<button class="voltar" data-a="volta">‹ Biblioteca</button><h1>${aberta==='★'?'Favoritos':esc(aberta)}</h1>${acoes()}${lista()}${aberta==='★'?'':'<div style="padding:16px"><button class="bt" data-a="apaga">Apagar esta playlist</button></div>'}`;
+  return `<h1>Biblioteca</h1><button class="linha" data-a="abre" data-k="★">♥ Favoritos<span>${favs.length} ›</span></button><h3>Minhas playlists</h3>`
+    +Object.keys(listas).map(k=>`<button class="linha" data-a="abre" data-k="${esc(k)}">${esc(k)}<span>${listas[k].length} ›</span></button>`).join('')
+    +'<div style="padding:16px"><button class="bt" data-a="nova">+ Nova playlist</button></div>'+caixaGuardar()+(SITE?'<h3>Histórico</h3>':`<h3>Cópia na nuvem</h3><div id="nuvem">${textoNuvem()}</div>`)+(escutas.length?'<div style="padding:0 16px"><button class="bt" data-a="csv">Baixar o histórico (CSV)</button></div>':'');
+}
+const fmt=t=>isFinite(t)?Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0'):'0:00';
+
+function paginas(n){
+  const op=[letras[n]&&['letra','Letra'],digitais[n]&&['dig','Partitura']].filter(Boolean);
+  if(!op.length) return '';
+  const v=(op.find(o=>o[0]===vista)||op[0])[0];
+  return (op.length>1?`<div class="abas">${op.map(([k,t])=>`<button class="${v===k?'on':''}" data-a="vista" data-k="${k}">${t}</button>`).join('')}</div>`:'')
+    +(v==='letra'?`<div class="letra">${esc(letras[n])}</div>`:digital(n));
+}
+// Partitura digital: desenho pronto + notas [voz, início, duração, altura, id], tempos em semínimas.
+const VOZES=['Todas','Soprano','Contralto','Tenor','Baixo'];
+const P={n:null,d:null,toca:false,pos:0,voz:0,vel:ler('vel',100),ctx:null,saida:null,t0:0,prox:0,fila:[],timer:0,trava:null,quando:0,parou:0};
+const urlDig=n=>`partituras/${dados(n)}?v=${digitais[n]}`;
+function digital(n){
+  if(P.n!==n){ pararP(); P.n=n; P.d=null; P.pos=0;
+    abreJson(urlDig(n)).then(d=>{if(P.n===n){P.d=esticar(d);desenha()}}).catch(()=>{if(P.n===n){P.n=null;const e=$('#dig');if(e)e.innerHTML='<p style="color:#333;padding:8px">Não consegui abrir a partitura. '+(SITE?'Confira a internet.':'Confira se o Mac está ligado.')+'</p>'}});
+  }
+  return `<div class="toca"><div style="display:flex;gap:10px"><button class="bt" style="margin:0" data-a="pInicio">⏮ Do início</button><button class="bt" style="margin:0;background:var(--a);color:#06201d;font-weight:600" data-a="pToca">${P.toca?'⏸ Pausar':'▶ Tocar notas'}</button></div>
+  <div class="abas">${VOZES.map((v,i)=>`<button class="${P.voz===i?'on':''}" data-a="pVoz" data-n="${i}">${v}</button>`).join('')}</div>
+  <div class="vel"><label for="vel">Velocidade</label><input type="range" id="vel" min="30" max="170" step="5" value="${P.vel}"><span id="velt">${P.vel}%</span><button class="bt${P.vel===100?' on':''}" id="velN" data-a="pNormal">Normal</button></div></div>
+  ${P.d?.sugeridas?'<p style="color:#b8c4c2;font-size:13px;margin:0;padding:4px 2px 8px">'+(SITE?'Cifras sugeridas: confira no piano.':'Cifras sugeridas: este hino não tinha as suas. Confira no piano.')+'</p>':''}<div id="dig">${P.d?(innerWidth>innerHeight?P.d.deitado:P.d.pe):'<p style="color:#333;padding:8px">Abrindo…</p>'}</div>`;
+}
+// Põe as estrofes em fila: a mesma partitura toca uma vez para cada uma, com as notas e as sílabas daquela passagem.
+function esticar(d){
+  const notas=[],silabas=[]; let onde=0;
+  for(const v of d.voltas||[{e:'1',t:[[0,d.fim]],s:[]}]) for(const [a,b] of v.t){
+    const cabe=x=>x[0]>=a-.001&&x[0]<b-.001, leva=x=>silabas.push([x[0]-a+onde,Math.min(x[1],b)-a+onde,x[2]]);
+    for(const [voz,ini,...r] of d.notas) if(ini>=a-.001&&ini<b-.001) notas.push([voz,ini-a+onde,...r]);
+    v.s.filter(cabe).forEach(leva); (d.ecos||[]).filter(x=>cabe(x)&&(!x[3]||x[3]===v.e)).forEach(leva);
+    onde+=b-a;
+  }
+  return {...d,notas,silabas,fim:onde};
+}
+// 100% é o andamento normal do hino.
+function velocidade(v){
+  const p=P.toca?agoraP():0; P.vel=v; gravar('vel',v);
+  $('#vel').value=v; $('#velt').textContent=v+'%'; $('#velN').classList.toggle('on',v===100);
+  if(P.toca) partir(p);
+}
+const ritmo=()=>P.d.bpm/60*P.vel/100;
+const agoraP=()=>P.toca?Math.max(P.pos,P.pos+(P.ctx.currentTime-P.t0)*ritmo()):P.pos;
+function nota(alt,t,dur){
+  const f=440*2**((alt-69)/12), g=P.ctx.createGain(), cai=Math.max(.7,3.2-(alt-40)*.04);
+  g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(P.voz?.34:.17,t+.008);
+  g.gain.setTargetAtTime(.02,t+.008,cai/2); g.gain.setTargetAtTime(0,t+dur,.07); g.connect(P.saida);
+  [1,.45,.22,.1,.05].forEach((a,i)=>{const o=P.ctx.createOscillator(),h=P.ctx.createGain();o.frequency.value=f*(i+1);h.gain.setValueAtTime(a,t);h.gain.setTargetAtTime(a*.25,t,cai/(i+1.5));o.connect(h).connect(g);o.start(t);o.stop(t+dur+.5)});
+}
+function apagaNotas(){document.querySelectorAll('#dig .on').forEach(e=>e.classList.remove('on'))}
+// Recomeça a tocar do ponto "pos"; usado ao iniciar e ao mudar voz ou velocidade.
+function partir(pos){
+  if(P.saida) P.saida.disconnect();
+  P.saida=P.ctx.createGain(); P.saida.connect(P.ctx.destination);
+  P.pos=pos; P.t0=P.ctx.currentTime+.12; P.fila=P.d.notas.filter(x=>(!P.voz||x[0]===P.voz-1)&&x[1]>=pos-.001).sort((a,b)=>a[1]-b[1]); P.prox=0;
+}
+function passo(){
+  const r=ritmo(), t=P.ctx.currentTime, pos=agoraP();
+  while(P.prox<P.fila.length){const [,ini,dur,alt,,som=dur]=P.fila[P.prox],q=P.t0+(ini-P.pos)/r; if(q>t+.25) break; if(som) nota(alt,Math.max(q,t),som/r*.96); P.prox++}
+  const acesas=new Set(P.d.notas.filter(x=>(!P.voz||x[0]===P.voz-1)&&x[1]<=pos&&pos<x[1]+x[2]).map(x=>x[4]));
+  for(const x of P.d.silabas) if(x[0]<=pos&&pos<x[1]) acesas.add(x[2]);
+  document.querySelectorAll('#dig .on').forEach(e=>acesas.has(e.id)||e.classList.remove('on'));
+  let um; for(const id of acesas){const e=document.getElementById(id); if(e&&!e.classList.contains('on')){e.classList.add('on');um=um||e}}
+  const s=um?.closest('.system')?.getBoundingClientRect(), topo=$('.toca')?.getBoundingClientRect().bottom||0;
+  if(s&&(s.top<topo||s.bottom>innerHeight)) $('#tela').scrollBy({top:s.top-topo-6,behavior:'smooth'});
+  if(pos>=P.d.fim){pararP();P.pos=0;desenha()}
+}
+function pararP(){
+  if(!P.toca) return;
+  P.pos=Math.min(agoraP(),P.d.fim); P.toca=false; anotaPartitura(); clearInterval(P.timer); P.saida.disconnect(); P.saida=null; P.trava?.release?.(); P.trava=null; apagaNotas();
+}
+function tocarP(){
+  if(!P.d) return;
+  if(navigator.audioSession) navigator.audioSession.type='playback'; // toca mesmo com o iPhone no silencioso
+  som.pause(); P.ctx=P.ctx||new (window.AudioContext||window.webkitAudioContext)(); P.ctx.resume();
+  // Volta ao começo da nota do soprano em que parou.
+  const pos=Math.max(0,...P.d.notas.filter(x=>x[0]===0&&x[1]<=P.pos+.001).map(x=>x[1]));
+  partir(pos); P.toca=true; P.quando=agora(); P.timer=setInterval(passo,40);
+  navigator.wakeLock?.request('screen').then(w=>P.toca?P.trava=w:w.release()).catch(()=>{});
+}
+function tela(){
+  const h=porN[atual]; if(!h) return;
+  $('#tela').innerHTML=`<button class="voltar" style="padding-left:0" data-a="fecha">⌄ Fechar</button>
+  <h2>${h.n} - ${esc(h.titulo)}</h2><small style="color:var(--s)">${esc(nomeSecao(h.secao))}</small>
+  ${SITE?`<div class="ctl"><button class="ic ${aleat?'lig':''}" data-a="aleat">⤨</button><button class="ic" data-a="ant">⏮</button><button class="ic" data-a="prox">⏭</button></div>`:`<input type="range" id="barra" min="0" max="1000" value="0"><div class="tempo"><span id="t1">0:00</span><span id="t2">0:00</span></div>
+  <div class="ctl"><button class="ic ${aleat?'lig':''}" data-a="aleat">⤨</button><button class="ic" data-a="ant">⏮</button><button class="ic" data-a="pausa">${som.paused?'▶':'⏸'}</button><button class="ic" data-a="prox">⏭</button><button class="ic ${repetir?'lig':''}" data-a="rep">⟲</button></div>`}
+  <div style="display:flex;gap:10px"><button class="bt" data-a="fav" data-n="${h.n}">${favs.includes(h.n)?'♥ Favorito':'♡ Favoritar'}</button><button class="bt" data-a="mais" data-n="${h.n}">+ Playlist</button></div>
+  ${paginas(h.n)}
+  <h3 style="margin-left:0">Sobre o hino</h3>${h.original?`<p>Título original: <i>${esc(h.original)}</i></p>`:''}
+  ${h.ref||h.verso?`<p><b>${esc(h.ref)}</b><br>${esc(h.verso)}</p>`:''}`;
+  tempo();
+}
+function tempo(){
+  const b=$('#barra'); if(!b) return;
+  b.value=som.duration?som.currentTime/som.duration*1000:0;
+  $('#t1').textContent=fmt(som.currentTime); $('#t2').textContent=fmt(som.duration);
+}
+function desenha(){
+  const y=scrollY;
+  $('#pg').innerHTML=pagina(); scrollTo(0,y);
+  $('#nav').innerHTML=[['hinos','Hinos'],['bib','Biblioteca'],['cat','Categorias']].map(([k,t])=>`<button class="${aba===k?'on':''}" data-a="aba" data-k="${k}">${t}</button>`).join('');
+  const g=$('#sug'); g.hidden=!sugestao||!$('#tela').hidden;
+  if(sugestao) g.innerHTML=`<p>Tocar os hinos que você mais ouve?<br><small>Começa com ${sugestao[0]} - ${esc(porN[sugestao[0]].titulo)}</small></p><div class="acoes"><button data-a="naoSug">Agora não</button><button class="p" data-a="simSug">▶ Tocar</button></div>`;
+  const m=$('#mini'); m.hidden=!atual||!!SITE;
+  if(atual&&!SITE) m.innerHTML=`<button class="m" data-a="abretela">${atual} - ${esc(porN[atual].titulo)}</button><button class="ic" data-a="ant">⏮</button><button class="ic" data-a="pausa">${som.paused?'▶':'⏸'}</button><button class="ic" data-a="prox">⏭</button>`;
+  if(!$('#tela').hidden) tela();
+}
+function paraPlaylist(n){
+  const nomes=Object.keys(listas);
+  const r=prompt('Adicionar à playlist. Digite o número dela ou um nome novo:\n'+nomes.map((k,i)=>(i+1)+') '+k).join('\n'));
+  if(!r?.trim()) return;
+  const k=nomes[+r-1]||r.trim();
+  listas[k]=listas[k]||[]; if(!listas[k].includes(n)) listas[k].push(n);
+  gravar('listas',listas);
+}
+const acao={
+  tocar:n=>iniciar(aba==='hinos'?H.map(h=>h.n):visiveis(),n), // a busca só acha o hino; a sequência é o hinário
+  fav:n=>{favs=favs.includes(n)?favs.filter(x=>x!==n):[...favs,n];gravar('favs',favs)},
+  mais:n=>paraPlaylist(n),
+  play:()=>{aleat=false;gravar('aleat',aleat);iniciar(visiveis())},
+  aleatorio:()=>{aleat=true;gravar('aleat',aleat);iniciar(visiveis())},
+  aba:(n,k)=>{if(k==='bib')abreNuvem();aba=k;aberta=null;scrollTo(0,0)},
+  abre:(n,k)=>{aberta=aba==='cat'?+k:k;scrollTo(0,0)},
+  volta:()=>{aberta=null},
+  nova:()=>{const k=prompt('Nome da playlist:')?.trim(); if(k&&!listas[k]){listas[k]=[];gravar('listas',listas)}},
+  apaga:()=>{if(confirm('Apagar a playlist "'+aberta+'"?')){delete listas[aberta];gravar('listas',listas);aberta=null}},
+  abretela:()=>{$('#tela').hidden=false},
+  fecha:()=>{pararP();$('#tela').hidden=true},
+  guardar:()=>{guardar()},
+  vista:(n,k)=>{pararP();vista=k;gravar('vista',k)},
+  pToca:()=>{P.toca?pararP():tocarP()},
+  pInicio:()=>{const t=P.toca;pararP();P.pos=0;if(t)tocarP()},
+  pNormal:()=>velocidade(100),
+  pVoz:n=>{P.voz=n;if(P.toca)partir(agoraP())},
+  simSug:()=>{sugerido=true;fila=ordem=sugestao;pos=0;tocar(fila[0])},
+  naoSug:()=>{sugestao=null},
+  entrar, csv:()=>{soma();anota();baixarCsv()},
+  pausa, ant:()=>pular(-1), prox:()=>pular(1),
+  aleat:()=>{aleat=!aleat;gravar('aleat',aleat);if(fila.length){ordem=aleat?[atual,...embaralha(fila.filter(x=>x!==atual))]:fila;pos=ordem.indexOf(atual)}},
+  rep:()=>{repetir=!repetir;gravar('repetir',repetir)}
+};
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-a]'); if(!b) return;
+  acao[b.dataset.a](b.dataset.n?+b.dataset.n:null,b.dataset.k); desenha();
+});
+document.addEventListener('input',e=>{
+  if(e.target.id==='q'){busca=e.target.value;$('#lst').innerHTML=lista()}
+  if(e.target.id==='vel') velocidade(+e.target.value);
+  if(e.target.id==='barra'&&som.duration) som.currentTime=e.target.value/1000*som.duration;
+});
+som.addEventListener('ended',()=>repetir?tocar(atual):pular(1));
+som.addEventListener('play',()=>{pararP();desenha()}); som.addEventListener('pause',desenha);
+som.addEventListener('timeupdate',tempo);
+if('mediaSession' in navigator){
+  const ms=navigator.mediaSession;
+  ms.setActionHandler('play',()=>som.play()); ms.setActionHandler('pause',()=>som.pause());
+  ms.setActionHandler('nexttrack',()=>pular(1)); ms.setActionHandler('previoustrack',()=>pular(-1));
+}
+addEventListener('resize',()=>{if($('#dig')) desenha()});
+if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
+const extra=u=>abreJson(u).catch(()=>({}));
+async function guardarDigitais(){
+  if(!('caches' in window)) return;
+  const c=await caches.open(CDIG), quero=Object.keys(digitais).map(n=>new URL(urlDig(n),location.href).href);
+  if(quero.length) for(const r of await c.keys()) if(!quero.includes(r.url)) await c.delete(r);
+  for(const u of quero) if(!await c.match(u)) await c.add(u).catch(()=>{});
+}
+const comecar=()=>Promise.all([abreJson(dados('hinos')),extra(dados('letras')),extra(dados('partituras'))]).then(([d,l,p])=>{
+  H=d.hinos; S=d.secoes; letras=l; digitais=p; guardarDigitais();
+  H.forEach(h=>{porN[h.n]=h; h.busca=limpa(h.titulo+' '+h.original)});
+  const u=ler('ultimo',null); if(porN[u]){atual=u;fila=H.map(h=>h.n);ordem=aleat?[u,...embaralha(fila.filter(x=>x!==u))]:fila;pos=ordem.indexOf(u)}
+  desenha();
+  if(!SITE) contar().then(desenha); aoAbrir(); if(!SITE&&ler('nuvem',false)) abreNuvem();
+});
+SITE?SITE.entrar(comecar):comecar();
+</script>
+</body>
+</html>
