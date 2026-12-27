@@ -271,7 +271,7 @@ let saiu=0;
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden){saiu=agora();soma();anota();somaV()}
   else if(V&&!$('#tela').hidden) V.t=agora();
-  else if(saiu&&agora()-saiu>900&&!$('#dig')) aoAbrir();
+  else if(saiu&&agora()-saiu>900&&($('#tela').hidden||!$('#dig'))) aoAbrir(); // depois de 15 minutos fora, menos se estiver lendo uma partitura
 });
 function item(n){
   const h=porN[n];
@@ -320,6 +320,27 @@ async function guardar(){
   }catch(e){aviso='Parou ('+e.message+'). Confira se o Mac está ligado e toque em Continuar.'}
   guardando=false; trava?.release(); desenha();
 }
+// Histórico por dia, do mais novo para o mais antigo. O mesmo hino em seguida vira uma linha só.
+function diaDe(s){
+  const d=new Date(s*1000), h=new Date(), z=x=>new Date(x.getFullYear(),x.getMonth(),x.getDate()), q=Math.round((z(h)-z(d))/864e5);
+  const data=d.toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long',...(d.getFullYear()===h.getFullYear()?{}:{year:'numeric'})});
+  return ['Hoje','Ontem','Anteontem'][q]||data[0].toUpperCase()+data.slice(1);
+}
+function historico(dias){
+  const l=[]; // {dia,n,ini,som,nota}
+  for(const [n,ini,s,k] of [...escutas].sort((a,b)=>a[1]-b[1])){
+    if(!porN[n]) continue; const dia=diaDe(ini); let u=l.at(-1);
+    if(!u||u.n!==n||u.dia!==dia) l.push(u={dia,n,ini,som:0,nota:0});
+    if(k===2) u.nota+=s; else u.som+=s;
+  }
+  const grupos=[]; for(const x of l.reverse()){ if(grupos.at(-1)?.[0].dia!==x.dia) grupos.push([]); grupos.at(-1).push(x); }
+  const dura=s=>s<60?Math.round(s)+' s':Math.round(s/60)+' min';
+  const total=x=>SITE?Math.max(x.som,x.nota):x.som+x.nota; // no site, o tempo com o hino aberto já inclui a partitura tocando
+  return `<button class="voltar" data-a="volta">‹ Biblioteca</button><h1>Histórico</h1>`+(grupos.length?grupos.slice(0,dias).map(g=>`<h3>${g[0].dia}</h3>`+g.map(x=>`<button class="linha" data-a="histT" data-n="${x.n}">${x.n} - ${esc(porN[x.n].titulo)}<span>${x.nota?'♪ ':''}${new Date(x.ini*1000).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})} · ${dura(total(x))}</span></button>`).join('')).join('')
+    +(grupos.length>dias?'<div style="padding:16px"><button class="bt" data-a="histMais">Mostrar dias anteriores</button></div>':'')
+    +`<p class="vazio">Entra aqui o hino ${SITE?'que fica aberto':'ouvido'} por 30 segundos ou mais. ♪ quer dizer que a partitura foi tocada.</p>`
+    :`<p class="vazio">Nada ainda. Entra aqui o hino ${SITE?'que fica aberto':'ouvido'} por 30 segundos ou mais.</p>`);
+}
 function pagina(){
   if(aba==='hinos') return `<h1>Hinos</h1>${SITE?'':faixaAcessos()}<input class="busca" id="q" type="search" placeholder="Busque por título ou número" value="${esc(busca)}">${acoes()}<div id="lst">${lista()}</div>`;
   if(aba==='cat'){
@@ -330,10 +351,11 @@ function pagina(){
     }).join('');
   }
   if(aberta?.ac) return listaAcessos(aberta.ac);
+  if(aberta?.hist) return historico(aberta.hist);
   if(aberta!=null) return `<button class="voltar" data-a="volta">‹ Biblioteca</button><h1>${aberta==='★'?'Favoritos':esc(aberta)}</h1>${acoes()}${lista()}${aberta==='★'?'':'<div style="padding:16px"><button class="bt" data-a="apaga">Apagar esta playlist</button></div>'}`;
-  return `<h1>Biblioteca</h1><button class="linha" data-a="abre" data-k="★">♥ Favoritos<span>${favs.length} ›</span></button><h3>Minhas playlists</h3>`
+  return `<h1>Biblioteca</h1><button class="linha" data-a="abre" data-k="★">♥ Favoritos<span>${favs.length} ›</span></button><button class="linha" data-a="hist">🕘 Histórico<span>›</span></button><h3>Minhas playlists</h3>`
     +Object.keys(listas).map(k=>`<button class="linha" data-a="abre" data-k="${esc(k)}">${esc(k)}<span>${listas[k].length} ›</span></button>`).join('')
-    +'<div style="padding:16px"><button class="bt" data-a="nova">+ Nova playlist</button></div>'+caixaGuardar()+(SITE?'<h3>Histórico</h3>':`<h3>Cópia na nuvem</h3><div id="nuvem">${textoNuvem()}</div>`+caixaAcessos())+(escutas.length?'<div style="padding:0 16px"><button class="bt" data-a="csv">Baixar o histórico (CSV)</button></div>':'');
+    +'<div style="padding:16px"><button class="bt" data-a="nova">+ Nova playlist</button></div>'+caixaGuardar()+(SITE?'':`<h3>Cópia na nuvem</h3><div id="nuvem">${textoNuvem()}</div>`+caixaAcessos())+(escutas.length?'<div style="padding:0 16px"><button class="bt" data-a="csv">Baixar o histórico (CSV)</button></div>':'');
 }
 const fmt=t=>isFinite(t)?Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0'):'0:00';
 
@@ -462,6 +484,9 @@ const acao={
   aba:(n,k)=>{if(k==='bib'){abreNuvem();if(!SITE)verAcessos()}aba=k;aberta=null;scrollTo(0,0)},
   abre:(n,k)=>{aberta=aba==='cat'?+k:k;scrollTo(0,0)},
   volta:()=>{aberta=null},
+  hist:()=>{soma();anota();aberta={hist:14};scrollTo(0,0)},
+  histMais:()=>{aberta={hist:aberta.hist+30}},
+  histT:n=>iniciar([n],n), // segue pelo hinário a partir dele
   verAc:(n,k)=>{acao.okAc(n,k);aba='bib';aberta={ac:k};scrollTo(0,0)},
   okAc:(n,k)=>gravar('acessosVisto',{...ler('acessosVisto',{}),[k]:deSenha(k).length}),
   nova:()=>{const k=prompt('Nome da playlist:')?.trim(); if(k&&!listas[k]){listas[k]=[];gravar('listas',listas)}},
