@@ -492,7 +492,7 @@ const acao={
   nova:()=>{const k=prompt('Nome da playlist:')?.trim(); if(k&&!listas[k]){listas[k]=[];gravar('listas',listas)}},
   apaga:()=>{if(confirm('Apagar a playlist "'+aberta+'"?')){delete listas[aberta];gravar('listas',listas);aberta=null}},
   abretela:()=>{$('#tela').hidden=false},
-  fecha:()=>{pararP();if(SITE)fechou();$('#tela').hidden=true},
+  fecha:()=>{pararP();if(SITE)fechou();$('#tela').hidden=true;renova()},
   guardar:()=>{guardar()},
   vista:(n,k)=>{pararP();vista=k;gravar('vista',k)},
   pToca:()=>{P.toca?pararP():tocarP()},
@@ -524,7 +524,20 @@ if('mediaSession' in navigator){
   ms.setActionHandler('nexttrack',()=>pular(1)); ms.setActionHandler('previoustrack',()=>pular(-1));
 }
 addEventListener('resize',()=>{if($('#dig')) desenha()});
-if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
+// Versão nova: procura ao abrir e ao voltar para a aba (no máximo a cada 5 minutos) e recarrega sozinho, só com tudo parado.
+let versaoNova=false, procurou=agora();
+function renova(){
+  if(!versaoNova||document.hidden||!$('#tela').hidden||P.toca||!som.paused||(som.currentTime>0&&!som.ended)||guardando||busca||document.activeElement?.tagName==='INPUT') return;
+  versaoNova=false; location.reload();
+}
+if('serviceWorker' in navigator){
+  const sw=navigator.serviceWorker; let tinha=!!sw.controller;
+  sw.addEventListener('controllerchange',()=>{if(tinha){versaoNova=true;renova()} tinha=true}); // a primeira instalação não conta
+  sw.register('sw.js').then(r=>{
+    const procura=()=>{if(!document.hidden&&agora()-procurou>300){procurou=agora();r.update().catch(()=>{})}};
+    document.addEventListener('visibilitychange',()=>{procura();renova()}); addEventListener('focus',()=>{procura();renova()}); setInterval(()=>{procura();renova()},60000);
+  }).catch(()=>{});
+}
 const extra=u=>abreJson(u).catch(()=>({}));
 async function guardarDigitais(){
   if(!('caches' in window)) return;
