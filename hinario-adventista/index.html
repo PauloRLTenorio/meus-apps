@@ -240,10 +240,10 @@ function anotaPartitura(){
   if(u&&u[3]===2&&u[0]===P.n&&P.quando-P.parou<600) u[2]+=Math.round(s); else escutas.push([P.n,Math.round(P.quando),Math.round(s),2]);
   P.parou=agora(); P.quando=0; guardaEscutas();
 }
-// Os 20 mais ouvidos dos últimos 90 dias. O que toca pela lista sugerida fica fora, mesmo se o app for fechado e reaberto no meio dela.
+// Os 20 mais ouvidos de todo o histórico, sem limite de dias (pedido do dono). O que toca pela lista sugerida fica fora, mesmo se o app for fechado e reaberto no meio dela.
 function frequentes(){
   const conta=l=>{const q={};for(const [n,,s,k] of l) if(k===(SITE?3:0)&&porN[n]){q[n]=q[n]||[0,0];q[n][0]++;q[n][1]+=s} return Object.keys(q).map(Number).sort((a,b)=>q[b][0]-q[a][0]||q[b][1]-q[a][1])};
-  const r=conta(escutas.filter(x=>x[1]>agora()-90*86400)); return (r.length?r:conta(escutas)).slice(0,20);
+  return conta(escutas).slice(0,20);
 }
 async function aoAbrir(){
   if(!som.paused||P.toca) return;
