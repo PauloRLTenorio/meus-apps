@@ -45,7 +45,9 @@ nav button.on{color:var(--a);font-weight:600}
 #mini[hidden]{display:none}
 #mini .m{flex:1;min-width:0;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:10px 8px}
 #mini .ic{color:var(--t);font-size:24px}
-#tela{position:fixed;inset:0;background:var(--f);overflow:auto;padding:calc(env(safe-area-inset-top) + 8px) 18px 40px;z-index:5}
+#tela{position:fixed;inset:0;background:var(--f);overflow:auto;padding:0 18px 40px;z-index:5}
+/* Faixa atrás do relógio do iPhone. O recuo fica nela, e não no #tela, senão a barra da partitura para longe do topo. */
+#tela::before{content:'';display:block;position:sticky;top:0;z-index:3;height:env(safe-area-inset-top);margin:0 -18px 8px;background:var(--f)}
 #tela[hidden]{display:none}
 #tela h2{margin:6px 0 2px}
 #tela p{line-height:1.5}
@@ -63,7 +65,7 @@ nav button.on{color:var(--a);font-weight:600}
 #dig svg{display:block;width:100%;height:auto}
 #dig .on>.notehead *,#dig .on>.stem *{fill:#e0301e;stroke:#e0301e}
 #dig .verse.on *{fill:#e0301e}
-.toca{position:sticky;top:env(safe-area-inset-top);z-index:2;background:var(--f);padding:6px 0 8px}
+.toca{position:sticky;top:env(safe-area-inset-top);z-index:2;background:var(--f);padding:2px 0 6px}
 .toca .abas{gap:5px;margin:6px 0}
 .toca .abas button{padding:9px 2px;font-size:13px}
 .vel{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--s)}
@@ -174,10 +176,10 @@ const nomeSecao=id=>(S.find(s=>s.id===id)?.nome||'').replace('Cristâ','Cristã'
 const embaralha=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
 
 function tocar(n){
-  if(SITE){pararP();abriu(n);sugestao=null;atual=n;gravar('ultimo',n);$('#tela').hidden=false;$('#tela').scrollTop=0;desenha();return}
+  if(SITE){pararP();abriu(n);sugestao=null;atual=n;gravar('ultimo',n);gravar('ultimoSug',sugerido);$('#tela').hidden=false;$('#tela').scrollTop=0;desenha();return}
   pararP(); comeca(n); atual=n; som.src='audios/'+n+'.mp3';
   sugestao=null; som.play().catch(()=>{});
-  gravar('ultimo',n);
+  gravar('ultimo',n); gravar('ultimoSug',sugerido);
   if('mediaSession' in navigator) navigator.mediaSession.metadata=new MediaMetadata({title:n+' - '+porN[n].titulo,artist:'Hinário Adventista',album:nomeSecao(porN[n].secao)});
   desenha();
 }
@@ -193,6 +195,7 @@ function iniciar(lista,n){
   pos=ordem.indexOf(n); tocar(n);
 }
 function pular(d){
+  if(fila!==filaSug) sugerido=false; // saiu da lista sugerida: volta a contar
   if(!ordem.length) return iniciar(H.map(h=>h.n));
   pos=(pos+d+ordem.length)%ordem.length; tocar(ordem[pos]);
 }
@@ -200,7 +203,7 @@ function pausa(){ if(!atual) return iniciar(H.map(h=>h.n)); if(!som.src) return 
 
 // O que foi ouvido fica guardado só no aparelho, sem tela própria. Cada escuta: [hino, início em segundos, segundos ouvidos, tipo]. Tipo 0: escolhida; 1: veio da sugestão ao abrir; 2: notas da partitura.
 const MINIMO=30, agora=()=>Date.now()/1000;
-let escutas=ler('escutas',[]), E=null, sugerido=false, sugestao=null;
+let escutas=ler('escutas',[]), E=null, sugerido=false, sugestao=null, filaSug=null;
 const salvaEscutas=()=>{try{gravar('escutas',escutas)}catch{}};
 const guardaEscutas=()=>{salvaEscutas();agendaEnvio()};
 function comeca(n){ soma(); anota(); E={n,ini:agora(),seg:0,c:0,t:agora(),tipo:sugerido?1:0,anda:false,linha:null}; }
@@ -234,7 +237,7 @@ function anotaPartitura(){
   if(u&&u[3]===2&&u[0]===P.n&&P.quando-P.parou<600) u[2]+=Math.round(s); else escutas.push([P.n,Math.round(P.quando),Math.round(s),2]);
   P.parou=agora(); P.quando=0; guardaEscutas();
 }
-// Os 20 mais ouvidos dos últimos 90 dias. O que veio da própria sugestão fica fora, senão a lista nunca mudaria.
+// Os 20 mais ouvidos dos últimos 90 dias. O que toca pela lista sugerida fica fora, mesmo se o app for fechado e reaberto no meio dela.
 function frequentes(){
   const conta=l=>{const q={};for(const [n,,s,k] of l) if(k===(SITE?3:0)&&porN[n]){q[n]=q[n]||[0,0];q[n][0]++;q[n][1]+=s} return Object.keys(q).map(Number).sort((a,b)=>q[b][0]-q[a][0]||q[b][1]-q[a][1])};
   const r=conta(escutas.filter(x=>x[1]>agora()-90*86400)); return (r.length?r:conta(escutas)).slice(0,20);
@@ -499,7 +502,7 @@ const acao={
   pInicio:()=>{const t=P.toca;pararP();P.pos=0;if(t)tocarP()},
   pNormal:()=>velocidade(100),
   pVoz:n=>{P.voz=n;if(P.toca)partir(agoraP())},
-  simSug:()=>{sugerido=true;fila=ordem=sugestao;pos=0;tocar(fila[0])},
+  simSug:()=>{sugerido=true;fila=ordem=filaSug=sugestao;pos=0;tocar(fila[0])},
   naoSug:()=>{sugestao=null},
   entrar, csv:()=>{soma();anota();somaV();baixarCsv()},
   pausa, ant:()=>pular(-1), prox:()=>pular(1),
@@ -548,7 +551,7 @@ async function guardarDigitais(){
 const comecar=()=>Promise.all([abreJson(dados('hinos')),extra(dados('letras')),extra(dados('partituras'))]).then(([d,l,p])=>{
   H=d.hinos; S=d.secoes; letras=l; digitais=p; guardarDigitais();
   H.forEach(h=>{porN[h.n]=h; h.busca=limpa(h.titulo+' '+h.original)});
-  const u=ler('ultimo',null); if(porN[u]){atual=u;fila=H.map(h=>h.n);ordem=aleat?[u,...embaralha(fila.filter(x=>x!==u))]:fila;pos=ordem.indexOf(u)}
+  const u=ler('ultimo',null); if(porN[u]){atual=u;sugerido=ler('ultimoSug',false);fila=H.map(h=>h.n);ordem=aleat?[u,...embaralha(fila.filter(x=>x!==u))]:fila;pos=ordem.indexOf(u)}
   desenha();
   if(!SITE) contar().then(desenha); aoAbrir(); if(!SITE&&ler('nuvem',false)) abreNuvem();
 });
