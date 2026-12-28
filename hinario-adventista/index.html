@@ -46,6 +46,8 @@ nav button.on{color:var(--a);font-weight:600}
 #mini .m{flex:1;min-width:0;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:10px 8px}
 #mini .ic{color:var(--t);font-size:24px}
 #tela{position:fixed;inset:0;background:var(--f);overflow:auto;padding:0 18px 40px;z-index:5}
+/* O iOS 26/27 desfoca o topo dos apps da tela inicial, a não ser que haja ali um elemento de verdade (não ::before), fixo, opaco e da largura toda. */
+#topo{position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top);background-color:var(--f);z-index:9;pointer-events:none}
 /* Faixa atrás do relógio do iPhone. O recuo fica nela, e não no #tela, senão a barra da partitura para longe do topo. */
 #tela::before{content:'';display:block;position:sticky;top:0;z-index:3;height:env(safe-area-inset-top);margin:0 -18px 8px;background:var(--f)}
 #tela[hidden]{display:none}
@@ -89,6 +91,7 @@ nav button.on{color:var(--a);font-weight:600}
 </style>
 </head>
 <body>
+<div id="topo" aria-hidden="true"></div>
 <form id="senha" hidden><h1>Hinário Adventista</h1><p id="senhaT">Digite a senha. É só uma vez neste aparelho.</p><input id="senhaI" type="password" autocomplete="current-password" aria-label="Senha" required><button class="bt">Entrar</button></form>
 <main id="pg"></main>
 <div id="sug" hidden></div>
