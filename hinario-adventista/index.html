@@ -171,6 +171,9 @@ const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',
 const ler=(k,d)=>{try{return JSON.parse(localStorage.getItem((SITE?'hinario.':'')+k))??d}catch{return d}};
 const gravar=(k,v)=>localStorage.setItem((SITE?'hinario.':'')+k,JSON.stringify(v));
 let H=[], S=[], porN={};
+// Extras: músicas fora do hinário (números a partir de 901, que não aparecem na tela). Só têm partitura; não entram na fila do hinário, na sugestão nem em "Guardar os hinos".
+let X=[], vistaX='dig';
+const rot=n=>porN[n].extra?porN[n].titulo:n+' - '+porN[n].titulo;
 let favs=ler('favs',[]), listas=ler('listas',{}), aleat=ler('aleat',false), repetir=ler('repetir',false);
 let letras={}, digitais={}, vista=ler('vista','letra');
 let fila=[], ordem=[], pos=0, atual=null;
@@ -182,6 +185,7 @@ const embaralha=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.random()
 
 function tocar(n){
   if(SITE){pararP();abriu(n);sugestao=null;atual=n;gravar('ultimo',n);gravar('ultimoSug',sugerido);$('#tela').hidden=false;$('#tela').scrollTop=0;desenha();return}
+  if(porN[n].extra){pararP();som.pause();soma();anota();E=null;som.removeAttribute('src');sugestao=null;atual=n;gravar('ultimo',n);gravar('ultimoSug',false);$('#tela').hidden=false;$('#tela').scrollTop=0;desenha();return}
   pararP(); comeca(n); atual=n; som.src='audios/'+n+'.mp3';
   sugestao=null; som.play().catch(()=>{});
   gravar('ultimo',n); gravar('ultimoSug',sugerido);
@@ -244,7 +248,7 @@ function anotaPartitura(){
 }
 // Os 20 mais ouvidos de todo o histórico, sem limite de dias (pedido do dono). O que toca pela lista sugerida fica fora, mesmo se o app for fechado e reaberto no meio dela.
 function frequentes(){
-  const conta=l=>{const q={};for(const [n,,s,k] of l) if(k===(SITE?3:0)&&porN[n]){q[n]=q[n]||[0,0];q[n][0]++;q[n][1]+=s} return Object.keys(q).map(Number).sort((a,b)=>q[b][0]-q[a][0]||q[b][1]-q[a][1])};
+  const conta=l=>{const q={};for(const [n,,s,k] of l) if(k===(SITE?3:0)&&porN[n]&&!porN[n].extra){q[n]=q[n]||[0,0];q[n][0]++;q[n][1]+=s} return Object.keys(q).map(Number).sort((a,b)=>q[b][0]-q[a][0]||q[b][1]-q[a][1])};
   return conta(escutas).slice(0,20);
 }
 async function aoAbrir(){
@@ -283,7 +287,7 @@ document.addEventListener('visibilitychange',()=>{
 });
 function item(n,trecho){
   const h=porN[n];
-  return `<div class="item ${n===atual?'on':''}"><button class="m" data-a="tocar" data-n="${n}"><div>${n} - ${esc(h.titulo)}</div>${trecho?`<div class="tr">${trecho}</div>`:`<div><small>${esc(nomeSecao(h.secao))}</small></div>`}</button>
+  return `<div class="item ${n===atual?'on':''}"><button class="m" data-a="tocar" data-n="${n}"><div>${esc(rot(n))}</div>${trecho?`<div class="tr">${trecho}</div>`:`<div><small>${esc(nomeSecao(h.secao))}</small></div>`}</button>
   <button class="ic ${favs.includes(n)?'fav':''}" data-a="fav" data-n="${n}" aria-label="Favoritar">${favs.includes(n)?'♥':'♡'}</button>
   <button class="ic" data-a="mais" data-n="${n}" aria-label="Adicionar à playlist">⋯</button></div>`;
 }
@@ -301,8 +305,8 @@ function buscar(texto){
   const q=chao(texto); if(achado.q===q) return achado;
   const todas=q.split(' '), fortes=todas.filter(p=>!LIGA.has(p)), ps=fortes.length?fortes:todas;
   const tem=(c,p)=>p.length>2?c.includes(p):c.includes(' '+p), inteira=(c,p)=>c.includes(p+' ')||c.includes(p+'s ');
-  const titulo=H.filter(h=>h.busca.includes(limpa(texto.trim()))||ps.every(p=>tem(' '+h.busca+' ',p))).map(h=>h.n), letra=[];
-  if(q.length>2) for(const h of H){
+  const tudo=[...H,...X], titulo=tudo.filter(h=>h.busca.includes(limpa(texto.trim()))||ps.every(p=>tem(' '+h.busca+' ',p))).map(h=>h.n), letra=[];
+  if(q.length>2) for(const h of tudo){
     if(titulo.includes(h.n)) continue;
     const v=versos(h.n), c=v.map(e=>e.c).join('|'), frase=v.find(e=>e.c.includes(' '+q)), junto=frase||v.find(e=>ps.every(p=>inteira(e.c,p)))||v.find(e=>ps.every(p=>tem(e.c,p)));
     if(!junto&&!ps.every(p=>tem(c,p))) continue;
@@ -318,7 +322,7 @@ function visiveis(){
     if(!q) return H.map(h=>h.n);
     if(/^\d+$/.test(q)) return H.filter(h=>String(h.n).startsWith(q)).map(h=>h.n);
     const r=buscar(busca); return [...r.titulo,...r.letra.map(x=>x.n)];}
-  if(aba==='cat') return H.filter(h=>h.secao===aberta).map(h=>h.n);
+  if(aba==='cat') return [...H,...X].filter(h=>h.secao===aberta).map(h=>h.n);
   if(aba==='bib') return aberta==='★'?favs.filter(n=>porN[n]).sort((a,b)=>a-b):(listas[aberta]||[]);
   return [];
 }
@@ -372,16 +376,17 @@ function historico(dias){
   const grupos=[]; for(const x of l.reverse()){ if(grupos.at(-1)?.[0].dia!==x.dia) grupos.push([]); grupos.at(-1).push(x); }
   const dura=s=>s<60?Math.round(s)+' s':Math.round(s/60)+' min';
   const total=x=>SITE?Math.max(x.som,x.nota):x.som+x.nota; // no site, o tempo com o hino aberto já inclui a partitura tocando
-  return `<button class="voltar" data-a="volta">‹ Biblioteca</button><h1>Histórico</h1>`+(grupos.length?grupos.slice(0,dias).map(g=>`<h3>${g[0].dia}</h3>`+g.map(x=>`<button class="linha" data-a="histT" data-n="${x.n}">${x.n} - ${esc(porN[x.n].titulo)}<span>${x.nota?'♪ ':''}${new Date(x.ini*1000).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})} · ${dura(total(x))}</span></button>`).join('')).join('')
+  return `<button class="voltar" data-a="volta">‹ Biblioteca</button><h1>Histórico</h1>`+(grupos.length?grupos.slice(0,dias).map(g=>`<h3>${g[0].dia}</h3>`+g.map(x=>`<button class="linha" data-a="histT" data-n="${x.n}">${esc(rot(x.n))}<span>${x.nota?'♪ ':''}${new Date(x.ini*1000).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})} · ${dura(total(x))}</span></button>`).join('')).join('')
     +(grupos.length>dias?'<div style="padding:16px"><button class="bt" data-a="histMais">Mostrar dias anteriores</button></div>':'')
     +`<p class="vazio">Entra aqui o hino ${SITE?'que fica aberto':'ouvido'} por 30 segundos ou mais. ♪ quer dizer que a partitura foi tocada.</p>`
     :`<p class="vazio">Nada ainda. Entra aqui o hino ${SITE?'que fica aberto':'ouvido'} por 30 segundos ou mais.</p>`);
 }
 function pagina(){
-  if(aba==='hinos') return `<h1>Hinos</h1>${SITE?'':faixaAcessos()}<input class="busca" id="q" type="search" placeholder="Título, número ou trecho da letra" value="${esc(busca)}">${acoes()}<div id="lst">${lista()}</div>`;
+  if(aba==='hinos') return `<h1>Hinos</h1>${SITE?'':faixaAcessos()}<input class="busca" id="q" type="search" placeholder="Título, número ou trecho da letra" value="${esc(busca)}">${acoes()}${X.length?`<button class="linha" data-a="extras">⭐ Extras<span>${X.length} ›</span></button>`:''}<div id="lst">${lista()}</div>`;
   if(aba==='cat'){
     if(aberta!=null) return `<button class="voltar" data-a="volta">‹ Categorias</button><h1>${esc(nomeSecao(aberta))}</h1>${acoes()}${lista()}`;
     return '<h1>Categorias</h1>'+S.filter(s=>!s.pai).map(p=>{
+      if(p.id===900) return X.length?`<button class="linha" data-a="extras">⭐ Extras<span>${X.length} ›</span></button>`:'';
       const filhos=S.filter(s=>s.pai===p.id), alvo=[p,...filhos].filter(s=>H.some(h=>h.secao===s.id));
       return `<h3>${esc(nomeSecao(p.id))}</h3>`+alvo.map(s=>`<button class="linha" data-a="abre" data-k="${s.id}">${esc(nomeSecao(s.id))}<span>›</span></button>`).join('');
     }).join('');
@@ -398,7 +403,7 @@ const fmt=t=>isFinite(t)?Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(
 function paginas(n){
   const op=[letras[n]&&['letra','Letra'],digitais[n]&&['dig','Partitura']].filter(Boolean);
   if(!op.length) return '';
-  const v=(op.find(o=>o[0]===vista)||op[0])[0];
+  const v=(op.find(o=>o[0]===(porN[n].extra?vistaX:vista))||op[0])[0];
   return (op.length>1?`<div class="abas">${op.map(([k,t])=>`<button class="${v===k?'on':''}" data-a="vista" data-k="${k}">${t}</button>`).join('')}</div>`:'')
     +(v==='letra'?`<div class="letra">${esc(letras[n])}</div>`:digital(n));
 }
@@ -479,12 +484,12 @@ function tocarP(){
 function tela(){
   const h=porN[atual]; if(!h) return;
   $('#tela').innerHTML=`<button class="voltar" style="padding-left:0" data-a="fecha">⌄ Fechar</button>
-  <h2>${h.n} - ${esc(h.titulo)}</h2><small style="color:var(--s)">${esc(nomeSecao(h.secao))}</small>
-  ${SITE?`<div class="ctl"><button class="ic ${aleat?'lig':''}" data-a="aleat">⤨</button><button class="ic" data-a="ant">⏮</button><button class="ic" data-a="prox">⏭</button></div>`:`<input type="range" id="barra" min="0" max="1000" value="0"><div class="tempo"><span id="t1">0:00</span><span id="t2">0:00</span></div>
+  <h2>${esc(rot(h.n))}</h2><small style="color:var(--s)">${esc(nomeSecao(h.secao))}</small>
+  ${SITE||h.extra?`<div class="ctl"><button class="ic ${aleat?'lig':''}" data-a="aleat">⤨</button><button class="ic" data-a="ant">⏮</button><button class="ic" data-a="prox">⏭</button></div>`:`<input type="range" id="barra" min="0" max="1000" value="0"><div class="tempo"><span id="t1">0:00</span><span id="t2">0:00</span></div>
   <div class="ctl"><button class="ic ${aleat?'lig':''}" data-a="aleat">⤨</button><button class="ic" data-a="ant">⏮</button><button class="ic" data-a="pausa">${som.paused?'▶':'⏸'}</button><button class="ic" data-a="prox">⏭</button><button class="ic ${repetir?'lig':''}" data-a="rep">⟲</button></div>`}
   <div style="display:flex;gap:10px"><button class="bt" data-a="fav" data-n="${h.n}">${favs.includes(h.n)?'♥ Favorito':'♡ Favoritar'}</button><button class="bt" data-a="mais" data-n="${h.n}">+ Playlist</button></div>
   ${paginas(h.n)}
-  <h3 style="margin-left:0">Sobre o hino</h3>${h.original?`<p>Título original: <i>${esc(h.original)}</i></p>`:''}
+  <h3 style="margin-left:0">${h.extra?'Sobre esta música':'Sobre o hino'}</h3>${h.original?`<p>Título original: <i>${esc(h.original)}</i></p>`:''}
   ${h.ref||h.verso?`<p><b>${esc(h.ref)}</b><br>${esc(h.verso)}</p>`:''}`;
   tempo();
 }
@@ -498,9 +503,9 @@ function desenha(){
   $('#pg').innerHTML=pagina(); scrollTo(0,y);
   $('#nav').innerHTML=[['hinos','Hinos'],['bib','Biblioteca'],['cat','Categorias']].map(([k,t])=>`<button class="${aba===k?'on':''}" data-a="aba" data-k="${k}">${t}</button>`).join('');
   const g=$('#sug'); g.hidden=!sugestao||!$('#tela').hidden;
-  if(sugestao) g.innerHTML=`<p>${SITE?'Abrir os hinos que você mais usa?':'Tocar os hinos que você mais ouve?'}<br><small>Começa com ${sugestao[0]} - ${esc(porN[sugestao[0]].titulo)}</small></p><div class="acoes"><button data-a="naoSug">Agora não</button><button class="p" data-a="simSug">${SITE?'Abrir':'▶ Tocar'}</button></div>`;
+  if(sugestao) g.innerHTML=`<p>${SITE?'Abrir os hinos que você mais usa?':'Tocar os hinos que você mais ouve?'}<br><small>Começa com ${esc(rot(sugestao[0]))}</small></p><div class="acoes"><button data-a="naoSug">Agora não</button><button class="p" data-a="simSug">${SITE?'Abrir':'▶ Tocar'}</button></div>`;
   const m=$('#mini'); m.hidden=!atual||!!SITE;
-  if(atual&&!SITE) m.innerHTML=`<button class="m" data-a="abretela">${atual} - ${esc(porN[atual].titulo)}</button><button class="ic" data-a="ant">⏮</button><button class="ic" data-a="pausa">${som.paused?'▶':'⏸'}</button><button class="ic" data-a="prox">⏭</button>`;
+  if(atual&&!SITE) m.innerHTML=`<button class="m" data-a="abretela">${esc(rot(atual))}</button><button class="ic" data-a="ant">⏮</button>${porN[atual].extra?'':`<button class="ic" data-a="pausa">${som.paused?'▶':'⏸'}</button>`}<button class="ic" data-a="prox">⏭</button>`;
   if(!$('#tela').hidden) tela();
 }
 function paraPlaylist(n){
@@ -519,6 +524,7 @@ const acao={
   aleatorio:()=>{aleat=true;gravar('aleat',aleat);iniciar(visiveis())},
   aba:(n,k)=>{if(k==='bib'){abreNuvem();if(!SITE)verAcessos()}aba=k;aberta=null;scrollTo(0,0)},
   abre:(n,k)=>{aberta=aba==='cat'?+k:k;scrollTo(0,0)},
+  extras:()=>{aba='cat';aberta=900;scrollTo(0,0)},
   volta:()=>{aberta=null},
   hist:()=>{soma();anota();aberta={hist:14};scrollTo(0,0)},
   histMais:()=>{aberta={hist:aberta.hist+30}},
@@ -530,7 +536,7 @@ const acao={
   abretela:()=>{$('#tela').hidden=false},
   fecha:()=>{pararP();if(SITE)fechou();$('#tela').hidden=true;renova()},
   guardar:()=>{guardar()},
-  vista:(n,k)=>{pararP();vista=k;gravar('vista',k)},
+  vista:(n,k)=>{pararP();if(porN[atual]?.extra){vistaX=k;return}vista=k;gravar('vista',k)},
   pToca:()=>{P.toca?pararP():tocarP()},
   pInicio:()=>{const t=P.toca;pararP();P.pos=0;if(t)tocarP()},
   pNormal:()=>velocidade(100),
@@ -551,7 +557,7 @@ document.addEventListener('input',e=>{
   if(e.target.id==='vel') velocidade(+e.target.value);
   if(e.target.id==='barra'&&som.duration) som.currentTime=e.target.value/1000*som.duration;
 });
-som.addEventListener('ended',()=>repetir?tocar(atual):pular(1));
+som.addEventListener('ended',()=>{if(repetir) return tocar(atual); let q=ordem.length; while(q-->1&&porN[ordem[(pos+1)%ordem.length]]?.extra) pos=(pos+1)%ordem.length; pular(1)}); // sozinho, pula os extras: eles não têm gravação
 som.addEventListener('play',()=>{pararP();desenha()}); som.addEventListener('pause',desenha);
 som.addEventListener('timeupdate',tempo);
 if('mediaSession' in navigator){
@@ -582,9 +588,9 @@ async function guardarDigitais(){
   for(const u of quero) if(!await c.match(u)) await c.add(u).catch(()=>{});
 }
 const comecar=()=>Promise.all([abreJson(dados('hinos')),extra(dados('letras')),extra(dados('partituras'))]).then(([d,l,p])=>{
-  H=d.hinos; S=d.secoes; letras=l; digitais=p; guardarDigitais();
-  H.forEach(h=>{porN[h.n]=h; h.busca=limpa(h.titulo+' '+h.original)});
-  const u=ler('ultimo',null); if(porN[u]){atual=u;sugerido=ler('ultimoSug',false);fila=H.map(h=>h.n);ordem=aleat?[u,...embaralha(fila.filter(x=>x!==u))]:fila;pos=ordem.indexOf(u)}
+  H=d.hinos.filter(h=>!h.extra); X=d.hinos.filter(h=>h.extra); S=d.secoes; letras=l; digitais=p; guardarDigitais();
+  [...H,...X].forEach(h=>{porN[h.n]=h; h.busca=limpa(h.titulo+' '+h.original)});
+  const u=ler('ultimo',null); if(porN[u]){atual=u;sugerido=ler('ultimoSug',false);fila=(porN[u].extra?X:H).map(h=>h.n);ordem=aleat?[u,...embaralha(fila.filter(x=>x!==u))]:fila;pos=ordem.indexOf(u)}
   desenha();
   if(!SITE) contar().then(desenha); aoAbrir(); if(!SITE&&ler('nuvem',false)) abreNuvem();
 });
