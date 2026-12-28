@@ -26,6 +26,8 @@ button{cursor:pointer}
 .item .m{flex:1;min-width:0;text-align:left;padding:11px 4px}
 .item .m div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .item small{color:var(--s)}
+.item .m .tr{white-space:normal;color:var(--s);font-size:14px;line-height:1.35;margin-top:3px}
+.item .m .tr b{color:var(--a);font-weight:600}
 .item.on .m div:first-child{color:var(--a);font-weight:600}
 .ic{padding:10px 8px;font-size:20px;color:var(--s)}
 .ic.fav{color:#ff5d6c}
@@ -279,26 +281,54 @@ document.addEventListener('visibilitychange',()=>{
   else if(V&&!$('#tela').hidden) V.t=agora();
   else if(saiu&&agora()-saiu>900&&($('#tela').hidden||!$('#dig'))) aoAbrir(); // depois de 15 minutos fora, menos se estiver lendo uma partitura
 });
-function item(n){
+function item(n,trecho){
   const h=porN[n];
-  return `<div class="item ${n===atual?'on':''}"><button class="m" data-a="tocar" data-n="${n}"><div>${n} - ${esc(h.titulo)}</div><div><small>${esc(nomeSecao(h.secao))}</small></div></button>
+  return `<div class="item ${n===atual?'on':''}"><button class="m" data-a="tocar" data-n="${n}"><div>${n} - ${esc(h.titulo)}</div>${trecho?`<div class="tr">${trecho}</div>`:`<div><small>${esc(nomeSecao(h.secao))}</small></div>`}</button>
   <button class="ic ${favs.includes(n)?'fav':''}" data-a="fav" data-n="${n}" aria-label="Favoritar">${favs.includes(n)?'♥':'♡'}</button>
   <button class="ic" data-a="mais" data-n="${n}" aria-label="Adicionar à playlist">⋯</button></div>`;
 }
 const acoes=()=>`<div class="acoes"><button data-a="aleatorio">⤨ Aleatório</button><button class="p" data-a="play">▶ Play</button></div>`;
 
+// Busca no título e dentro da letra, sem ligar para acento nem pontuação. Na letra vem primeiro a frase como foi escrita, depois todas as palavras na mesma estrofe, depois no hino.
+const chao=s=>limpa(s.replace(/[\s\-–]+/g,' ')).replace(/ +/g,' ').trim(), estrofes={};
+const LIGA=new Set('a e o as os da de do das dos em na no nas nos um uma que com ao por para se me te'.split(' '));
+const versos=n=>estrofes[n]??=(letras[n]||'').split(/\n\s*\n/).map(b=>{
+  const l=b.split('\n').map(x=>x.replace(/^\s*(\d+\.|Coro:)\s*/i,'').trim()).filter(Boolean).map(x=>({x,c:' '+chao(x)+' '}));
+  return {l,c:' '+l.map(y=>y.c.trim()).join(' ')+' '};
+});
+let achado={q:null};
+function buscar(texto){
+  const q=chao(texto); if(achado.q===q) return achado;
+  const todas=q.split(' '), fortes=todas.filter(p=>!LIGA.has(p)), ps=fortes.length?fortes:todas;
+  const tem=(c,p)=>p.length>2?c.includes(p):c.includes(' '+p), inteira=(c,p)=>c.includes(p+' ')||c.includes(p+'s ');
+  const titulo=H.filter(h=>h.busca.includes(limpa(texto.trim()))||ps.every(p=>tem(' '+h.busca+' ',p))).map(h=>h.n), letra=[];
+  if(q.length>2) for(const h of H){
+    if(titulo.includes(h.n)) continue;
+    const v=versos(h.n), c=v.map(e=>e.c).join('|'), frase=v.find(e=>e.c.includes(' '+q)), junto=frase||v.find(e=>ps.every(p=>inteira(e.c,p)))||v.find(e=>ps.every(p=>tem(e.c,p)));
+    if(!junto&&!ps.every(p=>tem(c,p))) continue;
+    const l=(junto?[junto]:v).flatMap(e=>e.l), uma=frase&&l.find(x=>x.c.includes(' '+q));
+    const linhas=uma?[uma]:[...new Set(ps.map(p=>l.find(x=>inteira(x.c,p))||l.find(x=>tem(x.c,p))))].filter(Boolean).sort((a,b)=>l.indexOf(a)-l.indexOf(b));
+    letra.push({n:h.n,nota:(frase?0:junto?2:4)+(ps.every(p=>inteira(junto?junto.c:c,p))?0:1),tr:linhas.map(x=>x.x.split(' ').map(w=>ps.some(p=>tem(' '+chao(w)+' ',p))?`<b>${esc(w)}</b>`:esc(w)).join(' ')).join(' … ')});
+  }
+  letra.sort((a,b)=>a.nota-b.nota||a.n-b.n);
+  return achado={q,titulo,letra};
+}
 function visiveis(){
   if(aba==='hinos'){const q=limpa(busca.trim());
     if(!q) return H.map(h=>h.n);
     if(/^\d+$/.test(q)) return H.filter(h=>String(h.n).startsWith(q)).map(h=>h.n);
-    return H.filter(h=>h.busca.includes(q)).map(h=>h.n);}
+    const r=buscar(busca); return [...r.titulo,...r.letra.map(x=>x.n)];}
   if(aba==='cat') return H.filter(h=>h.secao===aberta).map(h=>h.n);
   if(aba==='bib') return aberta==='★'?favs.filter(n=>porN[n]).sort((a,b)=>a-b):(listas[aberta]||[]);
   return [];
 }
 function lista(){
   const v=visiveis();
-  return v.length?v.map(item).join(''):'<p class="vazio">Nenhum hino aqui ainda.</p>';
+  if(aba==='hinos'&&limpa(busca.trim())&&!/^\d+$/.test(limpa(busca.trim()))){
+    const r=buscar(busca); if(!v.length) return '<p class="vazio">Nenhum hino com isso no título nem na letra.</p>';
+    return (r.titulo.length?'<h3>No título</h3>'+r.titulo.map(n=>item(n)).join(''):'')+(r.letra.length?'<h3>Na letra</h3>'+r.letra.map(x=>item(x.n,x.tr)).join(''):'');
+  }
+  return v.length?v.map(n=>item(n)).join(''):'<p class="vazio">Nenhum hino aqui ainda.</p>';
 }
 let guardados=0, guardando=false, aviso='';
 function caixaGuardar(){
@@ -348,7 +378,7 @@ function historico(dias){
     :`<p class="vazio">Nada ainda. Entra aqui o hino ${SITE?'que fica aberto':'ouvido'} por 30 segundos ou mais.</p>`);
 }
 function pagina(){
-  if(aba==='hinos') return `<h1>Hinos</h1>${SITE?'':faixaAcessos()}<input class="busca" id="q" type="search" placeholder="Busque por título ou número" value="${esc(busca)}">${acoes()}<div id="lst">${lista()}</div>`;
+  if(aba==='hinos') return `<h1>Hinos</h1>${SITE?'':faixaAcessos()}<input class="busca" id="q" type="search" placeholder="Título, número ou trecho da letra" value="${esc(busca)}">${acoes()}<div id="lst">${lista()}</div>`;
   if(aba==='cat'){
     if(aberta!=null) return `<button class="voltar" data-a="volta">‹ Categorias</button><h1>${esc(nomeSecao(aberta))}</h1>${acoes()}${lista()}`;
     return '<h1>Categorias</h1>'+S.filter(s=>!s.pai).map(p=>{
