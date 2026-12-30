@@ -246,9 +246,9 @@ function anotaPartitura(){
   if(u&&u[3]===2&&u[0]===P.n&&P.quando-P.parou<600) u[2]+=Math.round(s); else escutas.push([P.n,Math.round(P.quando),Math.round(s),2]);
   P.parou=agora(); P.quando=0; guardaEscutas();
 }
-// Os 20 mais ouvidos de todo o histórico, sem limite de dias (pedido do dono). O que toca pela lista sugerida fica fora, mesmo se o app for fechado e reaberto no meio dela.
+// Os 20 mais tocados de todo o histórico, só pelo número de vezes (pedido do dono: o tempo ouvido não entra). Empate: o tocado por último vem antes. O que toca pela lista sugerida fica fora, mesmo se o app for fechado e reaberto no meio dela.
 function frequentes(){
-  const conta=l=>{const q={};for(const [n,,s,k] of l) if(k===(SITE?3:0)&&porN[n]&&!porN[n].extra){q[n]=q[n]||[0,0];q[n][0]++;q[n][1]+=s} return Object.keys(q).map(Number).sort((a,b)=>q[b][0]-q[a][0]||q[b][1]-q[a][1])};
+  const conta=l=>{const q={};for(const [n,t,,k] of l) if(k===(SITE?3:0)&&porN[n]&&!porN[n].extra){q[n]=q[n]||[0,0];q[n][0]++;q[n][1]=Math.max(q[n][1],t)} return Object.keys(q).map(Number).sort((a,b)=>q[b][0]-q[a][0]||q[b][1]-q[a][1])};
   return conta(escutas).slice(0,20);
 }
 async function aoAbrir(){
