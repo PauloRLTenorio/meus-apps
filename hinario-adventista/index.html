@@ -197,6 +197,7 @@ function iniciar(lista,n){
   sugerido=false;
   // Uma fila de um hino só ficaria se repetindo: nesse caso segue pelo hinário inteiro.
   if(lista.length<2){ n??=lista[0]; lista=H.map(h=>h.n); }
+  sozinho=n==null; // Play e Aleatório: quem escolhe o hino é o app
   fila=[...lista];
   ordem=aleat?embaralha(fila):fila;
   if(n==null) n=ordem[0];
@@ -206,16 +207,16 @@ function iniciar(lista,n){
 function pular(d){
   if(fila!==filaSug) sugerido=false; // saiu da lista sugerida: volta a contar
   if(!ordem.length) return iniciar(H.map(h=>h.n));
-  pos=(pos+d+ordem.length)%ordem.length; tocar(ordem[pos]);
+  sozinho=true; pos=(pos+d+ordem.length)%ordem.length; tocar(ordem[pos]);
 }
 function pausa(){ if(!atual) return iniciar(H.map(h=>h.n)); if(!som.src) return tocar(atual); som.paused?som.play():som.pause(); }
 
-// O que foi ouvido fica guardado só no aparelho, sem tela própria. Cada escuta: [hino, início em segundos, segundos ouvidos, tipo]. Tipo 0: escolhida; 1: veio da sugestão ao abrir; 2: notas da partitura.
+// O que foi ouvido fica guardado só no aparelho, sem tela própria. Cada escuta: [hino, início em segundos, segundos ouvidos, tipo]. Tipo 0: escolhida; 1: veio da sugestão ao abrir; 2: notas da partitura; 4: entrou sozinha na sequência ou no Aleatório.
 const MINIMO=30, agora=()=>Date.now()/1000;
-let escutas=ler('escutas',[]), E=null, sugerido=false, sugestao=null, filaSug=null;
+let escutas=ler('escutas',[]), E=null, sugerido=false, sozinho=false, sugestao=null, filaSug=null;
 const salvaEscutas=()=>{try{gravar('escutas',escutas)}catch{}};
 const guardaEscutas=()=>{salvaEscutas();agendaEnvio()};
-function comeca(n){ soma(); anota(); E={n,ini:agora(),seg:0,c:0,t:agora(),tipo:sugerido?1:0,anda:false,linha:null}; }
+function comeca(n){ soma(); anota(); E={n,ini:agora(),seg:0,c:0,t:agora(),tipo:sugerido?1:sozinho?4:0,anda:false,linha:null}; }
 function soma(){
   if(!E) return;
   const c=som.currentTime, t=agora(), d=c-E.c;
@@ -233,7 +234,7 @@ som.addEventListener('pause',()=>{ soma(); anota(); if(E) E.anda=false; });
 som.addEventListener('timeupdate',soma);
 // No site não há música cantada: conta o tempo com o hino aberto. Tipo 3: aberto por escolha; 1: aberto pela sugestão.
 let V=null;
-function abriu(n){ fechou(); V={n,ini:agora(),seg:0,t:agora(),k:sugerido?1:3,linha:null}; }
+function abriu(n){ fechou(); V={n,ini:agora(),seg:0,t:agora(),k:sugerido?1:sozinho?4:3,linha:null}; }
 function somaV(){
   if(!V?.t) return;
   V.seg+=Math.min(agora()-V.t,1800); V.t=0; if(V.seg<MINIMO) return;
@@ -246,9 +247,12 @@ function anotaPartitura(){
   if(u&&u[3]===2&&u[0]===P.n&&P.quando-P.parou<600) u[2]+=Math.round(s); else escutas.push([P.n,Math.round(P.quando),Math.round(s),2]);
   P.parou=agora(); P.quando=0; guardaEscutas();
 }
-// Os 20 mais tocados de todo o histórico, só pelo número de vezes (pedido do dono: o tempo ouvido não entra). Empate: o tocado por último vem antes. O que toca pela lista sugerida fica fora, mesmo se o app for fechado e reaberto no meio dela.
+// Os 20 mais tocados de todo o histórico, só pelo número de vezes (pedido do dono: o tempo ouvido não entra). Empate: o tocado por último vem antes. Só conta o hino em que ele mesmo toca (tipo 0; no site, 3): o que entra sozinho na sequência ou no Aleatório é tipo 4. O que toca pela lista sugerida fica fora, mesmo se o app for fechado e reaberto no meio dela.
+// O histórico anterior a esta versão (filaDesde, por aparelho) não anotava o que entrou sozinho: ali, vale como sozinho o hino que começou logo que outro acabou.
+const FILA_DESDE=ler('filaDesde',0)||Math.round(agora()); gravar('filaDesde',FILA_DESDE);
+const emendou=(x,a)=>!SITE&&a&&x[1]<FILA_DESDE&&x[3]===0&&a[3]===0&&a[0]!==x[0]&&x[1]-a[1]-a[2]<=8;
 function frequentes(){
-  const conta=l=>{const q={};for(const [n,t,,k] of l) if(k===(SITE?3:0)&&porN[n]&&!porN[n].extra){q[n]=q[n]||[0,0];q[n][0]++;q[n][1]=Math.max(q[n][1],t)} return Object.keys(q).map(Number).sort((a,b)=>q[b][0]-q[a][0]||q[b][1]-q[a][1])};
+  const conta=l=>{const q={};for(const [i,x] of l.entries()){const [n,t,,k]=x; if(k===(SITE?3:0)&&!emendou(x,l[i-1])&&porN[n]&&!porN[n].extra){q[n]=q[n]||[0,0];q[n][0]++;q[n][1]=Math.max(q[n][1],t)}} return Object.keys(q).map(Number).sort((a,b)=>q[b][0]-q[a][0]||q[b][1]-q[a][1])};
   return conta(escutas).slice(0,20);
 }
 async function aoAbrir(){
@@ -270,7 +274,7 @@ async function aoAbrir(){
 function agendaEnvio(){SITE.envia()} function abreNuvem(){} function entrar(){}
 // Uma linha por vez que um hino foi ouvido, para analisar fora do app (Python, planilha).
 function csvEscutas(){
-  const d2=x=>String(x).padStart(2,'0'), asp=s=>'"'+String(s??'').replace(/"/g,'""')+'"', tipos=['escolhido','sugestão','partitura','aberto no site'];
+  const d2=x=>String(x).padStart(2,'0'), asp=s=>'"'+String(s??'').replace(/"/g,'""')+'"', tipos=['escolhido','sugestão','partitura','aberto no site','sequência'];
   const quando=s=>{const d=new Date(s*1000);return `${d.getFullYear()}-${d2(d.getMonth()+1)}-${d2(d.getDate())} ${d2(d.getHours())}:${d2(d.getMinutes())}:${d2(d.getSeconds())}`};
   return ['data_hora,numero,titulo,segundos,tipo',...escutas.map(([n,ini,seg,k])=>[quando(ini),n,asp(porN[n]?.titulo),seg,tipos[k||0]].join(','))].join('\n')+'\n';
 }
@@ -557,7 +561,7 @@ document.addEventListener('input',e=>{
   if(e.target.id==='vel') velocidade(+e.target.value);
   if(e.target.id==='barra'&&som.duration) som.currentTime=e.target.value/1000*som.duration;
 });
-som.addEventListener('ended',()=>{if(repetir) return tocar(atual); let q=ordem.length; while(q-->1&&porN[ordem[(pos+1)%ordem.length]]?.extra) pos=(pos+1)%ordem.length; pular(1)}); // sozinho, pula os extras: eles não têm gravação
+som.addEventListener('ended',()=>{if(repetir){sozinho=false;return tocar(atual)} let q=ordem.length; while(q-->1&&porN[ordem[(pos+1)%ordem.length]]?.extra) pos=(pos+1)%ordem.length; pular(1)}); // sozinho, pula os extras: eles não têm gravação
 som.addEventListener('play',()=>{pararP();desenha()}); som.addEventListener('pause',desenha);
 som.addEventListener('timeupdate',tempo);
 if('mediaSession' in navigator){
